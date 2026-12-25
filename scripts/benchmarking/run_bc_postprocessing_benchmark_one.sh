@@ -19,7 +19,7 @@ BENCH_ROOT="${BENCH_ROOT:-output_runs/benchmark_bc_postprocessing}"
 WORK_RUN="$BENCH_ROOT/$RUN_LABEL"
 LOGDIR="$BENCH_ROOT/logs/$RUN_LABEL"
 CSV_DIR="$WORK_RUN/csv"
-PASSENGER_POOL="$WORK_RUN/passenger_pool/breast_cancer_passenger_only_from_maf.maf"
+PASSENGER_POOL="$WORK_RUN/passenger_pool/breast_cancer_passenger_only_hg38.maf"
 
 if [[ ! -d "$SOURCE_RUN/csv" ]]; then
   echo "Source run is missing a csv/ directory: $SOURCE_RUN" >&2
@@ -118,14 +118,14 @@ run_step "03_pruned_observations" \
     --clone-proportions "$CSV_DIR/breast_cancer_clone_proportions.csv" \
     --observations "$CSV_DIR/observations.csv" \
     --medications "$CSV_DIR/medications.csv" \
-    --civic-driver-variants scripts/post_processing/resources/civic_breast_cancer_driver_variants_from_maf.csv \
-    --driver-variants scripts/post_processing/resources/breast_cancer_driver_variants_from_maf.csv \
-    --non-disruptive-variants scripts/post_processing/resources/breast_cancer_non_disruptive_variants_from_maf.csv \
+    --civic-driver-variants scripts/post_processing/resources/civic_breast_cancer_driver_variants_hg38.csv \
+    --driver-variants scripts/post_processing/resources/breast_cancer_driver_variants_hg38.csv \
+    --non-disruptive-variants scripts/post_processing/resources/breast_cancer_non_disruptive_variants_hg38.csv \
     --output "$CSV_DIR/observations_pruned_by_clone_vaf.csv"
 
 run_step "04_passenger_mutations" \
   python3 scripts/post_processing/build_breast_cancer_passenger_mutations.py \
-    --maf scripts/post_processing/resources/final_consensus_passonly.snv_mnv_indel.icgc.controlled.maf \
+    --maf scripts/post_processing/resources/icgc_breast_cancer_variants_hg38.maf.gz \
     --driver-tsv scripts/post_processing/resources/TableS3_panorama_driver_mutations_ICGC_samples.controlled.tsv \
     --patients "$CSV_DIR/patients.csv" \
     --observations "$CSV_DIR/observations.csv" \
@@ -138,10 +138,9 @@ run_step "05_complete_maf_files" \
     --assigned-passengers "$CSV_DIR/breast_cancer_assigned_passenger_mutations.tsv" \
     --clone-groups "$CSV_DIR/breast_cancer_clone_groups.csv" \
     --clone-proportions "$CSV_DIR/breast_cancer_clone_proportions.csv" \
-    --driver-variants scripts/post_processing/resources/breast_cancer_driver_variants_from_maf.csv \
-    --civic-driver-variants scripts/post_processing/resources/civic_breast_cancer_driver_variants_from_maf.csv \
-    --non-disruptive-variants scripts/post_processing/resources/breast_cancer_non_disruptive_variants_from_maf.csv \
-    --maf scripts/post_processing/resources/final_consensus_passonly.snv_mnv_indel.icgc.controlled.maf \
+    --driver-variants scripts/post_processing/resources/breast_cancer_driver_variants_hg38.csv \
+    --civic-driver-variants scripts/post_processing/resources/civic_breast_cancer_driver_variants_hg38.csv \
+    --non-disruptive-variants scripts/post_processing/resources/breast_cancer_non_disruptive_variants_hg38.csv \
     --output-dir "$WORK_RUN/maf_files"
 
 count_rows() {

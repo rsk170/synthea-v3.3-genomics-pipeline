@@ -14,6 +14,13 @@ Genomic sequencing rows are normalized into one group per retained variant using
   sequencing timepoint
 
 Each group reuses the original DATE, PATIENT, and ENCOUNTER values.
+
+The threshold only decides what is reported clinically. Every driver gene of every
+clone also gets an exact variant in a separate driver-assignment table, including
+drivers that stay below the threshold and never appear in the observations.
+
+All variants are reported on hg38: the variant files come from
+convert_variants_to_hg38.py, and hg19 files are refused.
 """
 
 from __future__ import annotations
@@ -26,6 +33,7 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from convert_variants_to_hg38 import ASSEMBLY, HGVS, VCF_FIELDS
 from build_breast_cancer_clones import (
     BASELINE_POSITIVE_SUFFIX,
     GENETIC_ASSESSMENT_DESCRIPTION,
@@ -38,9 +46,10 @@ from build_breast_cancer_clones import (
 
 DEFAULT_PROPORTIONS_NAME = "breast_cancer_clone_proportions.csv"
 DEFAULT_OUTPUT_NAME = "observations_pruned_by_clone_vaf.csv"
-DEFAULT_CIVIC_DRIVER_VARIANTS_NAME = "civic_breast_cancer_driver_variants_from_maf.csv"
-DEFAULT_DRIVER_VARIANTS_NAME = "breast_cancer_driver_variants_from_maf.csv"
-DEFAULT_NON_DISRUPTIVE_VARIANTS_NAME = "breast_cancer_non_disruptive_variants_from_maf.csv"
+DEFAULT_ASSIGNMENTS_NAME = "breast_cancer_driver_assignments.csv"
+DEFAULT_CIVIC_DRIVER_VARIANTS_NAME = "civic_breast_cancer_driver_variants_hg38.csv"
+DEFAULT_DRIVER_VARIANTS_NAME = "breast_cancer_driver_variants_hg38.csv"
+DEFAULT_NON_DISRUPTIVE_VARIANTS_NAME = "breast_cancer_non_disruptive_variants_hg38.csv"
 DEFAULT_MEDICATIONS_NAME = "medications.csv"
 HER2_FISH_DESCRIPTION = "HER2 [Presence] in Breast cancer specimen by FISH"
 GENE_ALIASES = {"HER2": "ERBB2"}
@@ -69,6 +78,31 @@ CLONAL_ROLE_CODE = "CLONAL_ROLE"
 CLONAL_ROLE_DESCRIPTION_SUFFIX = " - clonal role"
 FOUNDING_ROLE_VALUE = "founding"
 SUBCLONAL_ROLE_VALUE = "subclonal"
+
+ASSIGNMENT_FIELDS = [
+    "patient_id",
+    "clone_id",
+    "gene",
+    "genomic_change",
+    "variant_classification",
+    "variant_source",
+    "max_clone_prevalence_pct",
+    "reporting_threshold_pct",
+    "clinical_status",
+]
+# Extra observation columns, filled only on the genomic DNA change rows. The alleles are
+# written as in a VCF file, where an insertion or deletion includes the base before it.
+VARIANT_FIELDS = [
+    "genome_assembly",
+    "chromosome",
+    "position",
+    "reference_allele",
+    "alternate_allele",
+    "sample_id",
+]
+REPORTED = "reported"
+BELOW_THRESHOLD = "below_reporting_threshold"
+NOT_OBSERVED = "above_threshold_without_observation"
 
 
 def parse_args() -> argparse.Namespace:
@@ -103,6 +137,14 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--driver-assignments",
+        type=Path,
+        help=(
+            "Output CSV with the exact variant of every clone driver, reported or not. "
+            f"Defaults to {DEFAULT_ASSIGNMENTS_NAME} next to the output observations."
+        ),
+    )
+    parser.add_argument(
         "--threshold",
         type=float,
         default=5.0,
@@ -112,16 +154,16 @@ def parse_args() -> argparse.Namespace:
         "--civic-driver-variants",
         type=Path,
         help=(
-            "Path to civic_breast_cancer_driver_variants_from_maf.csv. Defaults to "
-            "scripts/post_processing/resources/civic_breast_cancer_driver_variants_from_maf.csv."
+            "Path to civic_breast_cancer_driver_variants_hg38.csv. Defaults to "
+            "scripts/post_processing/resources/civic_breast_cancer_driver_variants_hg38.csv."
         ),
     )
     parser.add_argument(
         "--driver-variants",
         type=Path,
         help=(
-            "Path to breast_cancer_driver_variants_from_maf.csv. Defaults to "
-            "scripts/post_processing/resources/breast_cancer_driver_variants_from_maf.csv."
+            "Path to breast_cancer_driver_variants_hg38.csv. Defaults to "
+            "scripts/post_processing/resources/breast_cancer_driver_variants_hg38.csv."
         ),
     )
     parser.add_argument(
@@ -136,8 +178,8 @@ def parse_args() -> argparse.Namespace:
         "--non-disruptive-variants",
         type=Path,
         help=(
-            "Path to breast_cancer_non_disruptive_variants_from_maf.csv. Defaults to "
-            "scripts/post_processing/resources/breast_cancer_non_disruptive_variants_from_maf.csv."
+            "Path to breast_cancer_non_disruptive_variants_hg38.csv. Defaults to "
+            "scripts/post_processing/resources/breast_cancer_non_disruptive_variants_hg38.csv."
         ),
     )
     return parser.parse_args()
@@ -381,6 +423,11 @@ def load_variant_rows(variant_path: Path) -> dict[str, list[dict[str, str]]]:
     with variant_path.open(newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)
         for row in reader:
+            if row.get("genome_assembly") != ASSEMBLY or not row.get(HGVS):
+                raise ValueError(
+                    f"{variant_path} is not an hg38 variant file; "
+                    "create it with convert_variants_to_hg38.py"
+                )
             gene = row["helper_gene"].strip()
             if gene:
                 rows_by_gene[gene].append(row)
@@ -523,7 +570,7 @@ def choose_patient_gene_variant(
         pool = non_disruptive_variants.get(canonical_gene)
         source = "non_disruptive"
     if not pool:
-        return {}, "missing"
+        raise ValueError(f"The driver variant files contain no variant for {canonical_gene}")
 
     seed_input = f"{patient_id}|{canonical_gene}".encode("utf-8")
     seed = int(hashlib.sha256(seed_input).hexdigest(), 16)
@@ -566,7 +613,7 @@ def build_variant_observation_group(
     clonal_role: str,
 ) -> list[dict[str, str]]:
     output_gene = variant_row.get("Hugo_Symbol", "").strip() or canonical_gene_name(gene)
-    genome_change = variant_row.get("Genome_Change", "").strip()
+    genome_change = variant_row[HGVS].strip()
     variant_classification = variant_row.get("Variant_Classification", "").strip()
     block_label = f"{output_gene} mutation found"
 
@@ -601,8 +648,32 @@ def build_variant_observation_group(
             "text",
         ),
     ]
+    rows[1]["genome_assembly"] = ASSEMBLY
+    rows[1].update(zip(VARIANT_FIELDS[1:5], (variant_row[field] for field in VCF_FIELDS)))
 
     return rows
+
+
+def add_sample_ids(rows: list[dict[str, str]], clone_proportions_path: Path) -> None:
+    """Name the sequenced tumour sample (t0, t1, t2) that each reported variant is from."""
+    samples: dict[tuple[str, str], str] = {}
+    with clone_proportions_path.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            patient_id = row["patient_id"].strip()
+            for label in ("t0", "t1", "t2"):
+                date = row[f"{label}_date"].strip()
+                if date:
+                    samples[patient_id, date] = f"{patient_id}:tumor:{label}"
+    for row in rows:
+        if not row.get("genome_assembly"):
+            continue
+        sample = samples.get((row["PATIENT"].strip(), row["DATE"].strip()))
+        if sample is None:
+            raise ValueError(
+                f"{row['PATIENT']}: variant reported on {row['DATE']}, "
+                "which is not a sequencing timepoint in the clone proportions"
+            )
+        row["sample_id"] = sample
 
 
 def is_shadowed_alias_gene(gene: str, genes_for_date: dict[str, float]) -> bool:
@@ -623,11 +694,11 @@ def transform_observations(
     patient_medications: dict[str, list[tuple[str, str]]],
     driver_variants: dict[str, list[dict[str, str]]],
     non_disruptive_variants: dict[str, list[dict[str, str]]],
+    patient_variant_cache: dict[tuple[str, str], tuple[dict[str, str], str]],
 ) -> tuple[list[dict[str, str]], list[dict[str, str]], list[str], Counter]:
     kept_rows: list[dict[str, str]] = []
     removed_rows: list[dict[str, str]] = []
     stats = Counter()
-    patient_variant_cache: dict[tuple[str, str], tuple[dict[str, str], str]] = {}
     post_treatment_templates: dict[tuple[str, str, str], dict[str, str]] = {}
     post_treatment_seen_genes: dict[tuple[str, str, str], set[str]] = defaultdict(set)
 
@@ -803,6 +874,80 @@ def transform_observations(
         return kept_rows, removed_rows, fieldnames, stats
 
 
+def assign_clone_drivers(
+    clone_proportions_path: Path,
+    threshold: float,
+    observation_rows: list[dict[str, str]],
+    patient_variant_cache: dict[tuple[str, str], tuple[dict[str, str], str]],
+    civic_variants: dict[str, list[dict[str, str]]],
+    latest_gene_trends: dict[tuple[str, str], tuple[str, str]],
+    patient_medications: dict[str, list[tuple[str, str]]],
+    driver_variants: dict[str, list[dict[str, str]]],
+    non_disruptive_variants: dict[str, list[dict[str, str]]],
+) -> list[dict[str, str]]:
+    """Return the exact variant of every clone driver, whether or not it is reported.
+
+    Must run after transform_observations: reported drivers reuse the variant already
+    chosen for their observations, and choosing the others last leaves those unchanged.
+    """
+    reported = {
+        (row["PATIENT"].strip(), canonical_gene_name(row["VALUE"].strip()))
+        for row in observation_rows
+        if row["CODE"].strip() == GENE_CODE
+        and row["DESCRIPTION"].strip().endswith(" mutation found")
+    }
+    assignments: list[dict[str, str]] = []
+    with clone_proportions_path.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            patient_id = row["patient_id"].strip()
+            prevalences = [
+                float(row[f"{label}_vaf_pct"])
+                for label in ("t0", "t1", "t2")
+                if row[f"{label}_date"].strip() and row[f"{label}_vaf_pct"].strip()
+            ]
+            highest = max(prevalences, default=0.0)
+            for gene in (item.strip() for item in row["genes"].split(";")):
+                if not gene:
+                    continue
+                canonical_gene = canonical_gene_name(gene)
+                choice = patient_variant_cache.get(
+                    (patient_id, gene)
+                ) or patient_variant_cache.get((patient_id, canonical_gene))
+                if choice is None:
+                    choice = choose_patient_gene_variant(
+                        patient_id,
+                        gene,
+                        civic_variants,
+                        latest_gene_trends,
+                        patient_medications,
+                        driver_variants,
+                        non_disruptive_variants,
+                    )
+                variant_row, variant_source = choice
+                if (patient_id, canonical_gene) in reported:
+                    status = REPORTED
+                elif highest < threshold:
+                    status = BELOW_THRESHOLD
+                else:
+                    status = NOT_OBSERVED
+                assignments.append(
+                    {
+                        "patient_id": patient_id,
+                        "clone_id": row["clone_id"].strip(),
+                        "gene": canonical_gene,
+                        "genomic_change": variant_row[HGVS].strip(),
+                        "variant_classification": variant_row.get(
+                            "Variant_Classification", ""
+                        ).strip(),
+                        "variant_source": variant_source,
+                        "max_clone_prevalence_pct": f"{highest:g}",
+                        "reporting_threshold_pct": f"{threshold:g}",
+                        "clinical_status": status,
+                    }
+                )
+    return assignments
+
+
 def write_rows(output_path: Path, fieldnames: list[str], rows: list[dict[str, str]]) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", newline="", encoding="utf-8") as handle:
@@ -861,6 +1006,7 @@ def main() -> int:
     patient_medications = load_patient_civic_medications(medications_path)
     driver_variants = load_variant_rows(driver_variants_path)
     non_disruptive_variants = load_variant_rows(non_disruptive_variants_path)
+    patient_variant_cache: dict[tuple[str, str], tuple[dict[str, str], str]] = {}
     kept_rows, removed_rows, fieldnames, transform_stats = transform_observations(
         observations_path,
         baseline_genes_to_remove,
@@ -872,8 +1018,25 @@ def main() -> int:
         patient_medications,
         driver_variants,
         non_disruptive_variants,
+        patient_variant_cache,
     )
-    write_rows(output_path, fieldnames, kept_rows)
+    add_sample_ids(kept_rows, clone_proportions_path)
+    write_rows(output_path, [*fieldnames, *VARIANT_FIELDS], kept_rows)
+    assignments = assign_clone_drivers(
+        clone_proportions_path,
+        args.threshold,
+        kept_rows,
+        patient_variant_cache,
+        civic_variants,
+        latest_gene_trends,
+        patient_medications,
+        driver_variants,
+        non_disruptive_variants,
+    )
+    assignments_path = args.driver_assignments or output_path.with_name(
+        DEFAULT_ASSIGNMENTS_NAME
+    )
+    write_rows(assignments_path, ASSIGNMENT_FIELDS, assignments)
 
     print(f"Clone proportions: {clone_proportions_path}")
     print(f"Input observations: {observations_path}")
@@ -882,6 +1045,13 @@ def main() -> int:
     print(f"Driver variants: {driver_variants_path}")
     print(f"Non-disruptive variants: {non_disruptive_variants_path}")
     print(f"Wrote standardized observations: {output_path}")
+    print(f"Wrote driver assignments: {assignments_path}")
+    status_counts = Counter(row["clinical_status"] for row in assignments)
+    print(
+        f"Clone drivers: {len(assignments)}; reported: {status_counts[REPORTED]}; "
+        f"never reported, below threshold: {status_counts[BELOW_THRESHOLD]}; "
+        f"never reported, above threshold: {status_counts[NOT_OBSERVED]}"
+    )
     print(f"Threshold: {args.threshold:.2f}%")
     print(
         "Sequencing timepoints renormalized after thresholding: "
@@ -931,10 +1101,6 @@ def main() -> int:
     print(
         "Variant groups emitted from non-disruptive file: "
         f"{transform_stats['variant_groups_emitted_non_disruptive']}"
-    )
-    print(
-        "Variant groups emitted without a matching variant row: "
-        f"{transform_stats['variant_groups_emitted_missing']}"
     )
     print(f"Variant groups missing VAF: {transform_stats['variant_groups_missing_vaf']}")
     print(f"Standardized variant rows added: {transform_stats['standardized_variant_rows_added']}")

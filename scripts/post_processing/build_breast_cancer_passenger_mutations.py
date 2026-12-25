@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build breast-cancer passenger mutation files from the ICGC MAF.
+"""Build breast-cancer passenger mutation files from the hg38 ICGC MAF.
 
 Passenger mutations are defined here as breast-cancer MAF rows whose Hugo_Symbol
 does not appear in the driver TSV gene column.
@@ -19,12 +19,12 @@ import random
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from convert_variants_to_hg38 import ASSEMBLY, DEFAULT_OUTPUT, open_text
 from build_breast_cancer_clones import newest_observations_csv, patient_order_from_observations
 
 
 DEFAULT_DRIVER_TSV_NAME = "TableS3_panorama_driver_mutations_ICGC_samples.controlled.tsv"
-DEFAULT_MAF_NAME = "final_consensus_passonly.snv_mnv_indel.icgc.controlled.maf"
-DEFAULT_PASSENGER_POOL_NAME = "breast_cancer_passenger_only_from_maf.maf"
+DEFAULT_PASSENGER_POOL_NAME = "breast_cancer_passenger_only_hg38.maf"
 DEFAULT_ASSIGNED_NAME = "breast_cancer_assigned_passenger_mutations.tsv"
 DEFAULT_PROJECT_PREFIX = "Breast-"
 
@@ -46,8 +46,8 @@ def parse_args() -> argparse.Namespace:
         "--maf",
         type=Path,
         help=(
-            "Path to the tab-delimited ICGC MAF. Defaults to "
-            "scripts/post_processing/resources/final_consensus_passonly.snv_mnv_indel.icgc.controlled.maf."
+            "Path to the hg38 ICGC MAF written by convert_variants_to_hg38.py. Defaults to "
+            "scripts/post_processing/resources/icgc_breast_cancer_variants_hg38.maf.gz."
         ),
     )
     parser.add_argument(
@@ -80,7 +80,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help=(
             "Output path for the passenger-only MAF. Defaults to "
-            "scripts/post_processing/resources/breast_cancer_passenger_only_from_maf.maf."
+            "scripts/post_processing/resources/breast_cancer_passenger_only_hg38.maf."
         ),
     )
     parser.add_argument(
@@ -137,7 +137,7 @@ def build_passenger_maf(
     sample_to_project: dict[str, str] = {}
     stats: Counter = Counter()
 
-    with maf_path.open(newline="", encoding="utf-8") as source, output_path.open(
+    with open_text(maf_path) as source, output_path.open(
         "w", newline="", encoding="utf-8"
     ) as target:
         reader = csv.DictReader(source, delimiter="\t")
@@ -149,6 +149,10 @@ def build_passenger_maf(
 
         for row in reader:
             stats["maf_rows_total"] += 1
+            if row.get("genome_assembly") != ASSEMBLY:
+                raise ValueError(
+                    f"{maf_path} is not an hg38 MAF; create it with convert_variants_to_hg38.py"
+                )
             project_code = row.get("Project_Code", "").strip()
             if not project_code.startswith(project_prefix):
                 continue
@@ -295,7 +299,7 @@ def main() -> None:
     repo_root = Path(__file__).resolve().parents[2]
     resource_dir = Path(__file__).resolve().parent / "resources"
 
-    maf_path = args.maf or resource_dir / DEFAULT_MAF_NAME
+    maf_path = args.maf or DEFAULT_OUTPUT
     driver_tsv_path = args.driver_tsv or resource_dir / DEFAULT_DRIVER_TSV_NAME
     patients_path = args.patients or newest_patients_csv(repo_root)
     observations_path = args.observations or newest_observations_csv(repo_root)

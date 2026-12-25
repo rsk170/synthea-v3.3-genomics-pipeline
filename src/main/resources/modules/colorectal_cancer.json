@@ -957,13 +957,6 @@
     },
     "Set_Driver_WildType": {
       "type": "SetAttribute", "attribute": "crc_driver", "value": "WildType",
-      "direct_transition": "Record_WildType"
-    },
-    "Record_WildType": {
-      "type": "Observation",
-      "category": "laboratory",
-      "codes": [{ "system": "LOINC", "code": "69548-6", "display": "Genetic variant assessment" }],
-      "value_code": { "system": "SNOMED-CT", "code": "260385009", "display": "Negative for relevant driver mutations" },
       "direct_transition": "Check_CoMutation_APC"
     },
     "Check_CoMutation_APC": {

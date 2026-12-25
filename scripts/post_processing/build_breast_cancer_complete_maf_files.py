@@ -9,9 +9,13 @@ Each output MAF combines:
   breast_cancer_assigned_passenger_mutations.tsv
 
 Driver rows are recovered from the exact ICGC-backed source libraries using
-gene + genomic change + variant classification keys. Passenger rows are split
+gene + genomic change + variant classification keys. Every clone must get all of
+its driver genes; otherwise no file is written. Passenger rows are split
 randomly, but reproducibly, across the patient's clones so that each passenger
 mutation appears in at most one clone-level MAF file.
+
+Each patient folder also gets clone_proportions.csv, so that it can be copied as it is
+to SyntheticCancerGenome for read simulation. All coordinates are hg38.
 """
 
 from __future__ import annotations
@@ -23,15 +27,19 @@ import random
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from convert_variants_to_hg38 import ASSEMBLY, HGVS
+from maf_identity import output_fields, synthetic_row
+
 
 DEFAULT_PRUNED_NAME = "observations_pruned_by_clone_vaf.csv"
+DEFAULT_DRIVER_ASSIGNMENTS_NAME = "breast_cancer_driver_assignments.csv"
 DEFAULT_ASSIGNED_PASSENGERS_NAME = "breast_cancer_assigned_passenger_mutations.tsv"
 DEFAULT_CLONE_GROUPS_NAME = "breast_cancer_clone_groups.csv"
 DEFAULT_CLONE_PROPORTIONS_NAME = "breast_cancer_clone_proportions.csv"
-DEFAULT_CIVIC_DRIVER_VARIANTS_NAME = "civic_breast_cancer_driver_variants_from_maf.csv"
-DEFAULT_DRIVER_VARIANTS_NAME = "breast_cancer_driver_variants_from_maf.csv"
-DEFAULT_NON_DISRUPTIVE_VARIANTS_NAME = "breast_cancer_non_disruptive_variants_from_maf.csv"
-DEFAULT_MAF_NAME = "final_consensus_passonly.snv_mnv_indel.icgc.controlled.maf"
+DEFAULT_CIVIC_DRIVER_VARIANTS_NAME = "civic_breast_cancer_driver_variants_hg38.csv"
+DEFAULT_DRIVER_VARIANTS_NAME = "breast_cancer_driver_variants_hg38.csv"
+DEFAULT_NON_DISRUPTIVE_VARIANTS_NAME = "breast_cancer_non_disruptive_variants_hg38.csv"
+PATIENT_PROPORTIONS_NAME = "clone_proportions.csv"
 
 GENE_CODE = "48018-6"
 GENOMIC_CHANGE_CODE = "81290-9"
@@ -71,6 +79,15 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--driver-assignments",
+        type=Path,
+        help=(
+            "Path to breast_cancer_driver_assignments.csv, which adds drivers below the "
+            "clinical reporting threshold. Defaults to that name next to the pruned "
+            "observations."
+        ),
+    )
+    parser.add_argument(
         "--assigned-passengers",
         type=Path,
         help=(
@@ -98,24 +115,24 @@ def parse_args() -> argparse.Namespace:
         "--driver-variants",
         type=Path,
         help=(
-            "Path to breast_cancer_driver_variants_from_maf.csv. Defaults to "
-            "scripts/post_processing/resources/breast_cancer_driver_variants_from_maf.csv."
+            "Path to breast_cancer_driver_variants_hg38.csv. Defaults to "
+            "scripts/post_processing/resources/breast_cancer_driver_variants_hg38.csv."
         ),
     )
     parser.add_argument(
         "--civic-driver-variants",
         type=Path,
         help=(
-            "Path to civic_breast_cancer_driver_variants_from_maf.csv. Defaults "
-            "to scripts/post_processing/resources/civic_breast_cancer_driver_variants_from_maf.csv."
+            "Path to civic_breast_cancer_driver_variants_hg38.csv. Defaults "
+            "to scripts/post_processing/resources/civic_breast_cancer_driver_variants_hg38.csv."
         ),
     )
     parser.add_argument(
         "--non-disruptive-variants",
         type=Path,
         help=(
-            "Path to breast_cancer_non_disruptive_variants_from_maf.csv. Defaults "
-            "to scripts/post_processing/resources/breast_cancer_non_disruptive_variants_from_maf.csv."
+            "Path to breast_cancer_non_disruptive_variants_hg38.csv. Defaults "
+            "to scripts/post_processing/resources/breast_cancer_non_disruptive_variants_hg38.csv."
         ),
     )
     parser.add_argument(
@@ -124,15 +141,6 @@ def parse_args() -> argparse.Namespace:
         help=(
             "Directory where maf_files/ should be written. Defaults to a maf_files "
             "subdirectory under the run root (sibling of csv/)."
-        ),
-    )
-    parser.add_argument(
-        "--maf",
-        type=Path,
-        help=(
-            "Path to the full ICGC MAF for exact fallback recovery when a driver "
-            "variant is not present in the curated variant tables. Defaults to "
-            "scripts/post_processing/resources/final_consensus_passonly.snv_mnv_indel.icgc.controlled.maf."
         ),
     )
     return parser.parse_args()
@@ -165,6 +173,14 @@ def derive_maf_fieldnames(fieldnames: list[str]) -> list[str]:
     start = fieldnames.index("Hugo_Symbol")
     end = fieldnames.index("Donor_ID")
     return fieldnames[start : end + 1]
+
+
+def check_hg38(row: dict[str, str], path: Path) -> None:
+    if row.get("genome_assembly") != ASSEMBLY:
+        raise ValueError(
+            f"{path} does not contain hg38 variants; create the hg38 files with "
+            "convert_variants_to_hg38.py and rerun the steps that use them"
+        )
 
 
 def variant_sort_key(row: dict[str, str]) -> tuple:
@@ -202,10 +218,11 @@ def load_variant_index(
         fieldnames = list(reader.fieldnames or [])
         maf_fieldnames = derive_maf_fieldnames(fieldnames)
         for row in reader:
+            check_hg38(row, path)
             gene = canonical_gene_name(
                 row.get("helper_gene", "").strip() or row.get("Hugo_Symbol", "").strip()
             )
-            genomic_change = row.get("Genome_Change", "").strip()
+            genomic_change = row.get(HGVS, "").strip()
             variant_class = row.get("Variant_Classification", "").strip()
             if not gene or not genomic_change or not variant_class:
                 continue
@@ -227,6 +244,7 @@ def load_assigned_passengers(
             patient_id = row.get(ASSIGNED_PATIENT_ID, "").strip()
             if not patient_id:
                 continue
+            check_hg38(row, path)
             passengers_by_patient[patient_id].append(dict(row))
     return passengers_by_patient, maf_fieldnames
 
@@ -287,6 +305,36 @@ def load_pruned_driver_variants(
                 else "",
             }
     return variants_by_patient
+
+
+def add_unreported_drivers(
+    variants_by_patient: dict[str, dict[str, dict[str, str]]], path: Path
+) -> int:
+    """Add drivers that never reach the clinical observations; return how many.
+
+    Reported drivers keep the variant from the observations, which must agree.
+    """
+    added = 0
+    with path.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            gene = canonical_gene_name(row["gene"].strip())
+            patient_variants = variants_by_patient.setdefault(row["patient_id"].strip(), {})
+            observed = patient_variants.get(gene)
+            if observed is not None:
+                if observed["genomic_change"] != row["genomic_change"].strip():
+                    raise ValueError(
+                        f"{row['patient_id']} {gene}: observations and driver assignments "
+                        "disagree on the variant; regenerate both files together"
+                    )
+                continue
+            patient_variants[gene] = {
+                "gene": gene,
+                "event_gene_name": gene,
+                "genomic_change": row["genomic_change"].strip(),
+                "variant_classification": row["variant_classification"].strip(),
+            }
+            added += 1
+    return added
 
 
 def load_clone_groups(path: Path) -> dict[str, list[dict[str, object]]]:
@@ -357,55 +405,6 @@ def load_clone_proportion_metadata(path: Path) -> dict[tuple[str, str], dict[str
                 "clone_timepoint_vaf_pct": ";".join(vaf_parts),
             }
     return metadata
-
-
-def collect_missing_keys_from_clones(
-    clones_by_patient: dict[str, list[dict[str, object]]],
-    pruned_variants_by_patient: dict[str, dict[str, dict[str, str]]],
-    indexes: list[dict[tuple[str, str, str], list[dict[str, str]]]],
-) -> set[tuple[str, str, str]]:
-    missing: set[tuple[str, str, str]] = set()
-    for patient_id, clones in clones_by_patient.items():
-        patient_variants = pruned_variants_by_patient.get(patient_id, {})
-        for clone in clones:
-            for gene in clone["genes"]:  # type: ignore[index]
-                record = patient_variants.get(str(gene))
-                if not record:
-                    continue
-                genomic_change = record["genomic_change"].strip()
-                variant_classification = record["variant_classification"].strip()
-                if not genomic_change or not variant_classification:
-                    continue
-                key = (canonical_gene_name(str(gene)), genomic_change, variant_classification)
-                if any(key in index for index in indexes):
-                    continue
-                missing.add(key)
-    return missing
-
-
-def load_exact_maf_fallback(
-    maf_path: Path,
-    needed_keys: set[tuple[str, str, str]],
-) -> tuple[dict[tuple[str, str, str], list[dict[str, str]]], list[str]]:
-    fallback_index: dict[tuple[str, str, str], list[dict[str, str]]] = defaultdict(list)
-    if not needed_keys:
-        return fallback_index, []
-
-    with maf_path.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle, delimiter="\t")
-        fieldnames = list(reader.fieldnames or [])
-        maf_fieldnames = derive_maf_fieldnames(fieldnames)
-        for row in reader:
-            gene = canonical_gene_name(row.get("Hugo_Symbol", "").strip())
-            genomic_change = row.get("Genome_Change", "").strip()
-            variant_class = row.get("Variant_Classification", "").strip()
-            key = (gene, genomic_change, variant_class)
-            if key not in needed_keys:
-                continue
-            normalized = dict(row)
-            normalized["_source_variant_library"] = "maf_exact_fallback"
-            fallback_index[key].append(normalized)
-    return fallback_index, maf_fieldnames
 
 
 def choose_variant_row(
@@ -497,6 +496,54 @@ def write_complete_maf(
             writer.writerow(row)
 
 
+def select_clone_drivers(
+    clones_by_patient: dict[str, list[dict[str, object]]],
+    variants_by_patient: dict[str, dict[str, dict[str, str]]],
+    indexes: list[dict[tuple[str, str, str], list[dict[str, str]]]],
+) -> dict[tuple[str, str], list[dict[str, str]]]:
+    """Source rows of every clone's drivers; stop if a clone would lose one of them."""
+    drivers: dict[tuple[str, str], list[dict[str, str]]] = {}
+    missing: list[str] = []
+    for patient_id, clones in clones_by_patient.items():
+        for clone in clones:
+            clone_id = str(clone["clone_id"])
+            rows = drivers[patient_id, clone_id] = []
+            for gene in clone["genes"]:  # type: ignore[attr-defined]
+                record = variants_by_patient.get(patient_id, {}).get(gene)
+                row = record and choose_variant_row(
+                    gene, record["genomic_change"], record["variant_classification"], indexes
+                )
+                if row:
+                    rows.append(row)
+                else:
+                    missing.append(f"{patient_id} {clone_id} {gene}")
+    if missing:
+        raise ValueError(
+            f"{len(missing)} clone drivers have no hg38 variant, first: "
+            + "; ".join(missing[:5])
+            + ". Rerun step 4 on the same clone files"
+        )
+    return drivers
+
+
+def write_patient_proportions(clone_proportions_path: Path, output_dir: Path) -> None:
+    """Give each patient folder its own rows of the clone proportions table."""
+    rows_by_patient: dict[str, list[dict[str, str]]] = defaultdict(list)
+    with clone_proportions_path.open(newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            rows_by_patient[row["patient_id"].strip()].append(row)
+    for patient_id, rows in rows_by_patient.items():
+        directory = output_dir / patient_id
+        directory.mkdir(parents=True, exist_ok=True)
+        with (directory / PATIENT_PROPORTIONS_NAME).open(
+            "w", newline="", encoding="utf-8"
+        ) as handle:
+            writer = csv.DictWriter(handle, fieldnames=list(reader.fieldnames or []))
+            writer.writeheader()
+            writer.writerows(rows)
+
+
 def main() -> None:
     args = parse_args()
     repo_root = Path(__file__).resolve().parents[2]
@@ -505,6 +552,9 @@ def main() -> None:
     pruned_path = args.pruned_observations or newest_pruned_observations_csv(repo_root)
     assigned_passengers_path = args.assigned_passengers or pruned_path.with_name(
         DEFAULT_ASSIGNED_PASSENGERS_NAME
+    )
+    assignments_path = args.driver_assignments or pruned_path.with_name(
+        DEFAULT_DRIVER_ASSIGNMENTS_NAME
     )
     clone_groups_path = args.clone_groups or pruned_path.with_name(DEFAULT_CLONE_GROUPS_NAME)
     clone_proportions_path = args.clone_proportions or pruned_path.with_name(
@@ -519,18 +569,17 @@ def main() -> None:
     non_disruptive_variants_path = args.non_disruptive_variants or (
         resource_dir / DEFAULT_NON_DISRUPTIVE_VARIANTS_NAME
     )
-    maf_path = args.maf or (resource_dir / DEFAULT_MAF_NAME)
     output_dir = args.output_dir or pruned_path.parent.parent / "maf_files"
 
     for required_path in [
         pruned_path,
+        assignments_path,
         assigned_passengers_path,
         clone_groups_path,
         clone_proportions_path,
         driver_variants_path,
         civic_variants_path,
         non_disruptive_variants_path,
-        maf_path,
     ]:
         if not required_path.exists():
             raise FileNotFoundError(f"Required file not found: {required_path}")
@@ -544,30 +593,25 @@ def main() -> None:
         assigned_passengers_path
     )
     pruned_variants_by_patient = load_pruned_driver_variants(pruned_path)
+    unreported_drivers = add_unreported_drivers(pruned_variants_by_patient, assignments_path)
     clones_by_patient = load_clone_groups(clone_groups_path)
     clone_proportion_metadata = load_clone_proportion_metadata(clone_proportions_path)
-    needed_maf_fallback_keys = collect_missing_keys_from_clones(
+    clone_drivers = select_clone_drivers(
         clones_by_patient,
         pruned_variants_by_patient,
         [driver_index, civic_index, non_disruptive_index],
-    )
-    maf_fallback_index, fallback_maf_fieldnames = load_exact_maf_fallback(
-        maf_path, needed_maf_fallback_keys
     )
 
     if maf_fieldnames != civic_maf_fieldnames or maf_fieldnames != non_disruptive_maf_fieldnames:
         raise ValueError("Driver source libraries do not share the same MAF column layout")
     if maf_fieldnames != passenger_maf_fieldnames:
         raise ValueError("Passenger file MAF columns do not match driver source columns")
-    if fallback_maf_fieldnames and maf_fieldnames != fallback_maf_fieldnames:
-        raise ValueError("Raw MAF columns do not match driver source columns")
 
-    fieldnames = [*HELPER_FIELDS, *maf_fieldnames]
+    fieldnames = output_fields([*HELPER_FIELDS, *maf_fieldnames])
     stats = Counter()
 
     for patient_id in sorted(clones_by_patient):
         clones = clones_by_patient[patient_id]
-        patient_variants = pruned_variants_by_patient.get(patient_id, {})
         passenger_rows = passengers_by_patient.get(patient_id, [])
         passenger_rows_by_clone = split_passengers_across_clones(
             patient_id, clones, passenger_rows
@@ -588,33 +632,11 @@ def main() -> None:
                     (patient_id, clone_id), {}
                 ).get("clone_timepoint_dates", "")
 
-            driver_rows: list[dict[str, str]] = []
-            for gene in clone["genes"]:  # type: ignore[index]
-                record = patient_variants.get(str(gene))
-                if record is None:
-                    stats["clone_driver_genes_missing_from_pruned_observations"] += 1
-                    continue
-
-                genomic_change = record["genomic_change"].strip()
-                variant_classification = record["variant_classification"].strip()
-                if not genomic_change or not variant_classification:
-                    stats["driver_records_skipped_missing_fields"] += 1
-                    continue
-
-                variant_row = choose_variant_row(
-                    str(gene),
-                    genomic_change,
-                    variant_classification,
-                    [driver_index, civic_index, non_disruptive_index, maf_fallback_index],
-                )
-                if variant_row is None:
-                    stats["driver_records_missing_exact_match"] += 1
-                    continue
-
-                driver_rows.append(
-                    build_driver_output_row(variant_row, maf_fieldnames)
-                )
-                stats["driver_rows_written"] += 1
+            driver_rows = [
+                build_driver_output_row(row, maf_fieldnames)
+                for row in clone_drivers[patient_id, clone_id]
+            ]
+            stats["driver_rows_written"] += len(driver_rows)
 
             passenger_output_rows = build_passenger_output_rows(
                 passenger_rows_by_clone.get(clone_id, []),
@@ -624,7 +646,11 @@ def main() -> None:
             output_path = patient_dir / synthetic_maf_filename(
                 clone_id, str(clone["clone_type"])
             )
-            write_complete_maf(output_path, fieldnames, driver_rows, passenger_output_rows)
+            write_complete_maf(
+                output_path, fieldnames,
+                [synthetic_row(r, patient_id, clone_id) for r in driver_rows],
+                [synthetic_row(r, patient_id, clone_id) for r in passenger_output_rows],
+            )
             stats["maf_files_written"] += 1
             stats["passenger_rows_written"] += len(passenger_output_rows)
 
@@ -632,31 +658,20 @@ def main() -> None:
             stats["patients_written"] += 1
             stats["clones_written"] += len(clones)
 
+    write_patient_proportions(clone_proportions_path, output_dir)
+
     print(f"Pruned observations: {pruned_path}")
     print(f"Clone groups: {clone_groups_path}")
     print(f"Clone proportions: {clone_proportions_path}")
     print(f"Assigned passengers: {assigned_passengers_path}")
-    print(f"Raw MAF exact fallback source: {maf_path}")
     print(f"Output directory: {output_dir}")
     print(f"Patients with MAF output: {stats['patients_written']}")
     print(f"Patients with no passenger rows: {stats['patients_with_no_passenger_rows']}")
     print(f"Clone MAF files written: {stats['maf_files_written']}")
     print(f"Clones written: {stats['clones_written']}")
     print(f"Driver rows written: {stats['driver_rows_written']}")
+    print(f"Drivers without a clinical observation: {unreported_drivers}")
     print(f"Passenger rows written: {stats['passenger_rows_written']}")
-    print(
-        "Clone driver genes missing from pruned observations: "
-        f"{stats['clone_driver_genes_missing_from_pruned_observations']}"
-    )
-    print(
-        "Driver rows skipped (missing genomic change or variant classification): "
-        f"{stats['driver_records_skipped_missing_fields']}"
-    )
-    print(
-        "Driver rows missing exact source match: "
-        f"{stats['driver_records_missing_exact_match']}"
-    )
-    print(f"Exact-fallback keys requested from raw MAF: {len(needed_maf_fallback_keys)}")
 
 
 if __name__ == "__main__":

@@ -57,3 +57,14 @@ src/main/resources/export/outpatient_rev_cntr_code_map.json
 
 # VS Code plugin files
 .history
+
+# Local public ICGC mutation catalogue and large files made from it. The compressed
+# hg38 breast cancer variants are part of the repository.
+!icgc_breast_cancer_variants_hg38.maf.gz
+final_consensus_passonly.snv_mnv_indel.icgc.public.maf
+icgc_*_variants_hg38.maf
+breast_cancer_passenger_only_hg38.maf
+
+# Python bytecode
+__pycache__/
+*.pyc

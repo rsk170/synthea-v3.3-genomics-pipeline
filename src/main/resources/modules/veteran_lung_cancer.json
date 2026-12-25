@@ -848,13 +848,6 @@
       "type": "SetAttribute",
       "attribute": "sclc_secondary_driver",
       "value": "NOTCH",
-      "direct_transition": "Record_SCLC_NOTCH"
-    },
-    "Record_SCLC_NOTCH": {
-      "type": "Observation",
-      "category": "laboratory",
-      "codes": [{ "system": "LOINC", "code": "69548-6", "display": "Genetic variant assessment" }],
-      "value_code": { "system": "SNOMED-CT", "code": "405824009", "display": "Notch1 gene mutation detected" },
       "direct_transition": "SCLC_Finalize"
     },
     "Set_SCLC_MYC": {
@@ -887,13 +880,6 @@
       "type": "SetAttribute",
       "attribute": "sclc_secondary_driver",
       "value": "CREBBP",
-      "direct_transition": "Record_SCLC_CREBBP"
-    },
-    "Record_SCLC_CREBBP": {
-      "type": "Observation",
-      "category": "laboratory",
-      "codes": [{ "system": "LOINC", "code": "69548-6", "display": "Genetic variant assessment" }],
-      "value_code": { "system": "SNOMED-CT", "code": "702766006", "display": "CREBBP gene mutation detected" },
       "direct_transition": "SCLC_Finalize"
     },
     "Set_SCLC_EGFR": {
@@ -1344,23 +1330,6 @@
       "type": "SetAttribute",
       "attribute": "lung_cancer_driver_variant",
       "value": "WildType",
-      "direct_transition": "Record_Driver_WildType"
-    },
-    "Record_Driver_WildType": {
-      "type": "Observation",
-      "category": "laboratory",
-      "codes": [
-        {
-          "system": "LOINC",
-          "code": "69548-6",
-          "display": "Genetic variant assessment"
-        }
-      ],
-      "value_code": {
-        "system": "SNOMED-CT",
-        "code": "260385009",
-        "display": "Negative for relevant driver mutations"
-      },
       "direct_transition": "NSCLC Treatment Encounter"
     },
     "NSCLC Treatment Encounter": {

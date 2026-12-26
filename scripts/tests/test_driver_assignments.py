@@ -1,4 +1,5 @@
 import csv
+import random
 import sys
 import tempfile
 import unittest
@@ -8,13 +9,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'post_processing'))
 from build_breast_cancer_complete_maf_files import (add_unreported_drivers, load_variant_index, select_clone_drivers,
                                                     write_patient_proportions)
 from build_breast_cancer_passenger_mutations import build_passenger_maf
-from build_breast_cancer_pruned_observations import (add_sample_ids, assign_clone_drivers, build_variant_observation_group,
-                                                     load_variant_rows)
+from build_breast_cancer_pruned_observations import (add_sample_ids, add_tumour_counts, assign_clone_drivers,
+                                                     build_variant_observation_group, choose_by_frequency,
+                                                     choose_patient_gene_variant, load_variant_rows)
 
 
 def variant(change):
     return dict(Hugo_Symbol='TP53', hgvs_genomic=change, Variant_Classification='Missense_Mutation', genome_assembly='GRCh38',
-                vcf_chromosome='chr17', vcf_position='7675088', vcf_reference_allele='C', vcf_alternate_allele='T')
+                vcf_chromosome='chr17', vcf_position='7675088', vcf_reference_allele='C', vcf_alternate_allele='T',
+                icgc_breast_tumours=1)
 
 
 class DriverAssignmentTest(unittest.TestCase):
@@ -83,6 +86,33 @@ class DriverAssignmentTest(unittest.TestCase):
         maf = self.root / 'old.maf'; maf.write_text('Hugo_Symbol\tProject_Code\nTP53\tBreast-X\n')
         with self.assertRaisesRegex(ValueError, 'not an hg38 MAF'):
             build_passenger_maf(maf, set(), self.root / 'pool.maf', 'Breast-')
+
+    def test_variants_are_weighted_by_the_tumours_that_carry_them(self):
+        def row(change, drug='Fulvestrant'):
+            return dict(Hugo_Symbol='PIK3CA', Genome_Change=change, hgvs_genomic=change, drug_name=drug, type='sensitivity')
+        civic = {'PIK3CA': [row('common'), row('common', 'Palbociclib'), row('rare'), row('unseen')]}
+        generic = {'PIK3CA': [row('common'), row('rare')]}
+        # 'common' is in 8 tumours (one of them listed twice), 'rare' in 1, 'unseen' only in another cancer.
+        found = [('common', f'd{i}', 'Breast-X') for i in (*range(8), 0)] + [('rare', 'd1', 'Breast-X'), ('unseen', 'p', 'Panc-X')]
+        maf = self.root / 'icgc.maf'
+        maf.write_text('Hugo_Symbol\tGenome_Change\tDonor_ID\tProject_Code\tgenome_assembly\n'
+                       + ''.join(f'PIK3CA\t{c}\t{d}\t{p}\tGRCh38\n' for c, d, p in found))
+        add_tumour_counts(maf, civic, generic)
+        self.assertEqual([r['icgc_breast_tumours'] for r in civic['PIK3CA']], [8, 8, 1, 0])
+
+        def shares(pick):
+            picks = [pick(i)['hgvs_genomic'] for i in range(5000)]
+            return {c: picks.count(c) / len(picks) for c in set(picks)}
+        rng = random.Random(1)
+        result = shares(lambda i: choose_by_frequency(civic['PIK3CA'], rng))
+        for change, expected in dict(common=.8, rare=.1, unseen=.1).items():
+            self.assertAlmostEqual(result[change], expected, delta=.03)
+
+        def choose(patient, trend):
+            return choose_patient_gene_variant(patient, 'PIK3CA', civic, {(patient, 'PIK3CA'): ('d2', trend)},
+                                               {patient: [('d1', 'Fulvestrant')]}, generic, {})
+        self.assertEqual({choose('p', 'decreasing')[1], choose('p', 'stable')[1]}, {'civic', 'driver'})
+        self.assertAlmostEqual(shares(lambda i: choose(f'p{i}', 'stable')[0])['common'], 8 / 9, delta=.03)
 
     def test_a_clone_cannot_lose_a_driver(self):
         clones = {'p': [dict(clone_id='clone_1', genes=['TP53', 'PIK3CA'])]}

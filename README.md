@@ -171,7 +171,7 @@ The variant files used by the workflow are included in this repository, in
 `scripts/post_processing/resources/`, and already use `hg38` coordinates:
 
 - `icgc_breast_cancer_variants_hg38.maf.gz`: the breast cancer variants of the public PCAWG/ICGC
-  release, used in step 5. It is read directly and does not need to be unpacked.
+  release, used in steps 4 and 5. It is read directly and does not need to be unpacked.
 - `breast_cancer_driver_variants_hg38.csv`, `breast_cancer_non_disruptive_variants_hg38.csv` and
   `civic_breast_cancer_driver_variants_hg38.csv`: the driver variants, used in step 4.
 
@@ -296,6 +296,12 @@ clone gets an exact variant, listed in `breast_cancer_driver_assignments.csv` wi
 its clinical status. Drivers that never reach the threshold are absent from the
 observations but remain in the clone MAF files, like a tumour mutation that a
 clinical test would miss.
+
+**How a variant is chosen.** If CIViC variants match the patient's treatment and response,
+one of them is used, otherwise a variant from the generic driver library. In both cases the
+choice is weighted by how many of the 123 ICGC breast tumours carry the variant, counted in
+`icgc_breast_cancer_variants_hg38.maf.gz`. A variant found in none of them is treated as if
+it was found in one, so rare variants remain possible.
 
 ### 5. Assign passenger mutations
 
@@ -458,7 +464,7 @@ genome files temporarily.
 
 Outputs, in `scripts/post_processing/resources/`:
 
-- `icgc_breast_cancer_variants_hg38.maf.gz`: all breast cancer variants, used in step 5
+- `icgc_breast_cancer_variants_hg38.maf.gz`: all breast cancer variants, used in steps 4 and 5
 - `icgc_breast_cancer_variants_hg38.maf.not_converted.tsv`: the variants that were left out
 
 Each variant is checked against `hg19`, normalized, lifted over with Picard, normalized

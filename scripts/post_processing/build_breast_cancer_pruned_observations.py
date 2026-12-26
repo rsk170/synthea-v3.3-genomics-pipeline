@@ -19,6 +19,9 @@ The threshold only decides what is reported clinically. Every driver gene of eve
 clone also gets an exact variant in a separate driver-assignment table, including
 drivers that stay below the threshold and never appear in the observations.
 
+When several variants of a gene are possible, each one is weighted by the number of ICGC
+breast tumours that carry it.
+
 All variants are reported on hg38: the variant files come from
 convert_variants_to_hg38.py, and hg19 files are refused.
 """
@@ -33,7 +36,13 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from convert_variants_to_hg38 import ASSEMBLY, HGVS, VCF_FIELDS
+from convert_variants_to_hg38 import (
+    ASSEMBLY,
+    DEFAULT_OUTPUT as DEFAULT_ICGC_MAF,
+    HGVS,
+    VCF_FIELDS,
+    open_text,
+)
 from build_breast_cancer_clones import (
     BASELINE_POSITIVE_SUFFIX,
     GENETIC_ASSESSMENT_DESCRIPTION,
@@ -100,6 +109,7 @@ VARIANT_FIELDS = [
     "alternate_allele",
     "sample_id",
 ]
+TUMOUR_COUNT = "icgc_breast_tumours"
 REPORTED = "reported"
 BELOW_THRESHOLD = "below_reporting_threshold"
 NOT_OBSERVED = "above_threshold_without_observation"
@@ -180,6 +190,16 @@ def parse_args() -> argparse.Namespace:
         help=(
             "Path to breast_cancer_non_disruptive_variants_hg38.csv. Defaults to "
             "scripts/post_processing/resources/breast_cancer_non_disruptive_variants_hg38.csv."
+        ),
+    )
+    parser.add_argument(
+        "--icgc-maf",
+        type=Path,
+        default=DEFAULT_ICGC_MAF,
+        help=(
+            "Path to the hg38 ICGC MAF used to count how many breast tumours carry each "
+            "variant. Defaults to "
+            "scripts/post_processing/resources/icgc_breast_cancer_variants_hg38.maf.gz."
         ),
     )
     return parser.parse_args()
@@ -434,6 +454,38 @@ def load_variant_rows(variant_path: Path) -> dict[str, list[dict[str, str]]]:
     return rows_by_gene
 
 
+def add_tumour_counts(
+    maf_path: Path, *variant_files: dict[str, list[dict[str, str]]]
+) -> None:
+    """Add to every variant the number of ICGC breast tumours that carry it."""
+    rows = [row for genes in variant_files for pool in genes.values() for row in pool]
+    genes = {row["Hugo_Symbol"] for row in rows}
+    tumours: dict[tuple[str, str], set[str]] = defaultdict(set)
+    with open_text(maf_path) as handle:
+        for row in csv.DictReader(handle, delimiter="\t"):
+            if row["Hugo_Symbol"] in genes and row["Project_Code"].startswith("Breast-"):
+                if row.get("genome_assembly") != ASSEMBLY:
+                    raise ValueError(
+                        f"{maf_path} is not an hg38 MAF; create it with convert_variants_to_hg38.py"
+                    )
+                tumours[row["Hugo_Symbol"], row["Genome_Change"]].add(row["Donor_ID"])
+    if not tumours:
+        raise ValueError(f"{maf_path} contains no breast tumour variant of the driver genes")
+    for row in rows:
+        row[TUMOUR_COUNT] = len(tumours.get((row["Hugo_Symbol"], row["Genome_Change"]), ()))
+
+
+def choose_by_frequency(pool: list[dict[str, str]], rng) -> dict[str, str]:
+    """Pick a variant, weighted by its number of ICGC breast tumours.
+
+    A variant can have several rows, for example one per drug, but counts once. A variant
+    that is in none of the tumours is treated as if it was in one, so it stays possible.
+    """
+    variants = list({row[HGVS]: row for row in pool}.values())
+    weights = [max(row[TUMOUR_COUNT], 1) for row in variants]
+    return dict(rng.choices(variants, weights)[0])
+
+
 def normalize_civic_drug_name(name: str) -> str | None:
     return CIVIC_DRUG_ALIASES.get(name.strip().lower())
 
@@ -541,7 +593,7 @@ def choose_civic_patient_gene_variant(
     if not pool:
         return {}, "missing_civic_match"
 
-    return dict(random.choice(pool)), "civic"
+    return choose_by_frequency(pool, random), "civic"
 
 
 def choose_patient_gene_variant(
@@ -575,7 +627,7 @@ def choose_patient_gene_variant(
     seed_input = f"{patient_id}|{canonical_gene}".encode("utf-8")
     seed = int(hashlib.sha256(seed_input).hexdigest(), 16)
     rng = random.Random(seed)
-    return dict(rng.choice(pool)), source
+    return choose_by_frequency(pool, rng), source
 
 
 def build_observation_row(
@@ -993,6 +1045,8 @@ def main() -> int:
         raise FileNotFoundError(
             f"Non-disruptive variant file not found: {non_disruptive_variants_path}"
         )
+    if not args.icgc_maf.exists():
+        raise FileNotFoundError(f"ICGC MAF not found: {args.icgc_maf}")
 
     baseline_genes_to_remove, dated_genes_to_remove, target_stats = load_low_vaf_targets(
         clone_proportions_path, args.threshold
@@ -1006,6 +1060,7 @@ def main() -> int:
     patient_medications = load_patient_civic_medications(medications_path)
     driver_variants = load_variant_rows(driver_variants_path)
     non_disruptive_variants = load_variant_rows(non_disruptive_variants_path)
+    add_tumour_counts(args.icgc_maf, civic_variants, driver_variants, non_disruptive_variants)
     patient_variant_cache: dict[tuple[str, str], tuple[dict[str, str], str]] = {}
     kept_rows, removed_rows, fieldnames, transform_stats = transform_observations(
         observations_path,
@@ -1044,6 +1099,7 @@ def main() -> int:
     print(f"CIViC driver variants: {civic_variants_path}")
     print(f"Driver variants: {driver_variants_path}")
     print(f"Non-disruptive variants: {non_disruptive_variants_path}")
+    print(f"Variant frequencies: {args.icgc_maf}")
     print(f"Wrote standardized observations: {output_path}")
     print(f"Wrote driver assignments: {assignments_path}")
     status_counts = Counter(row["clinical_status"] for row in assignments)

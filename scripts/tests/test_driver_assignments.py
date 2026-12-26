@@ -1,14 +1,17 @@
 import csv
 import random
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'post_processing'))
+from build_breast_cancer_clones import patient_order_from_observations
 from build_breast_cancer_complete_maf_files import (add_unreported_drivers, load_variant_index, select_clone_drivers,
                                                     write_patient_proportions)
-from build_breast_cancer_passenger_mutations import build_passenger_maf
+from build_breast_cancer_passenger_mutations import (assign_source_samples, build_passenger_maf,
+                                                     load_ordered_clone_patient_ids)
 from build_breast_cancer_pruned_observations import (add_sample_ids, add_tumour_counts, assign_clone_drivers,
                                                      build_variant_observation_group, choose_by_frequency,
                                                      choose_patient_gene_variant, load_variant_rows)
@@ -113,6 +116,78 @@ class DriverAssignmentTest(unittest.TestCase):
                                                {patient: [('d1', 'Fulvestrant')]}, generic, {})
         self.assertEqual({choose('p', 'decreasing')[1], choose('p', 'stable')[1]}, {'civic', 'driver'})
         self.assertAlmostEqual(shares(lambda i: choose(f'p{i}', 'stable')[0])['common'], 8 / 9, delta=.03)
+
+    def test_each_tumour_is_used_once_until_all_are_used(self):
+        tumours = {f't{i}': 1 for i in range(10)}
+        patients = [f'p{i}' for i in range(25)]
+        for size, uses in ((10, {1}), (25, {2, 3})):
+            result = assign_source_samples(patients[:size], tumours)
+            self.assertEqual(set(result), set(patients[:size]))
+            self.assertEqual({list(result.values()).count(t) for t in tumours}, uses)
+            self.assertEqual(result, assign_source_samples(patients[:size][::-1], tumours))
+
+    def test_follow_up_before_baseline_keeps_each_patient_once(self):
+        observations = self.root / 'observations.csv'
+        observations.write_text(
+            'PATIENT,DESCRIPTION,VALUE\n'
+            'c,Post-treatment clone trend TP53,decreasing\n'
+            'b,Post-treatment clone trend TP53,stable\n'
+            'a,Genetic variant assessment,TP53 mutation positive\n'
+            'c,Genetic variant assessment,TP53 mutation positive\n'
+            'b,Post-treatment clone trend TP53,increasing\n'
+        )
+        self.assertEqual(patient_order_from_observations(observations), ['a', 'c', 'b'])
+
+    def test_repeated_patient_ids_do_not_consume_extra_tumours(self):
+        tumours = {'t1': 1, 't2': 1}
+        expected = assign_source_samples(['a', 'c'], tumours)
+        self.assertEqual(assign_source_samples(['c', 'a', 'c'], tumours), expected)
+
+    def test_passenger_warning_counts_distinct_patients_at_pool_limit(self):
+        script = Path(__file__).resolve().parents[1] / 'post_processing' / 'build_breast_cancer_passenger_mutations.py'
+        (self.root / 'source.maf').write_text(
+            'Hugo_Symbol\tProject_Code\tTumor_Sample_Barcode\tgenome_assembly\n'
+            + ''.join(f'GENE\tBreast-X\tt{i}\tGRCh38\n' for i in range(123))
+        )
+        (self.root / 'drivers.tsv').write_text('gene\nTP53\n')
+
+        def run(size, follow_up_first):
+            ids = [f'p{i:03d}' for i in range(size)]
+            (self.root / 'patients.csv').write_text('Id\n' + '\n'.join(ids) + '\n')
+            (self.root / 'breast_cancer_clone_groups.csv').write_text(
+                'patient_id,clone_id\n' + ''.join(f'{p},clone_1\n' for p in ids))
+            baseline = ''.join(f'{p},Genetic variant assessment,TP53 mutation positive\n' for p in ids)
+            follow_up = 'p122,Post-treatment clone trend TP53,decreasing\n'
+            (self.root / 'observations.csv').write_text(
+                'PATIENT,DESCRIPTION,VALUE\n' + (follow_up + baseline if follow_up_first else baseline + follow_up))
+            result = subprocess.run(
+                [sys.executable, str(script), '--patients', 'patients.csv', '--observations', 'observations.csv',
+                 '--maf', 'source.maf', '--driver-tsv', 'drivers.tsv', '--passenger-maf', 'pool.maf',
+                 '--output', 'assigned.tsv'], cwd=self.root, capture_output=True, text=True, check=True)
+            with (self.root / 'assigned.tsv').open(newline='') as handle:
+                rows = list(csv.DictReader(handle, delimiter='\t'))
+            self.assertEqual(len(rows), size)
+            mapping = {r['assigned_patient_id']: r['source_tumor_sample_barcode'] for r in rows}
+            self.assertEqual(set(mapping), set(ids))
+            self.assertEqual(len(set(mapping.values())), 123)
+            return mapping, result.stderr
+
+        normal, _ = run(123, False)
+        reordered, warning = run(123, True)
+        self.assertEqual(reordered, normal)
+        self.assertNotIn('WARNING:', warning)
+        _, warning = run(124, True)
+        self.assertIn('WARNING: 124 patients but only 123 source tumours', warning)
+
+    def test_only_patients_with_clones_get_a_tumour(self):
+        patients, observations, clones = (self.root / f'{n}.csv' for n in ('patients', 'observations', 'clones'))
+        patients.write_text('Id\na\nb\nc\n')
+        observations.write_text('PATIENT,DESCRIPTION,VALUE\n'
+                                + ''.join(f'{p},Genetic variant assessment,TP53 mutation positive\n' for p in 'cba'))
+        with self.assertRaisesRegex(FileNotFoundError, 'step 2'):
+            load_ordered_clone_patient_ids(patients, observations, clones)
+        clones.write_text('patient_id,clone_id\na,clone_1\na,clone_2\nc,clone_1\n')
+        self.assertEqual(load_ordered_clone_patient_ids(patients, observations, clones), ['c', 'a'])
 
     def test_a_clone_cannot_lose_a_driver(self):
         clones = {'p': [dict(clone_id='clone_1', genes=['TP53', 'PIK3CA'])]}

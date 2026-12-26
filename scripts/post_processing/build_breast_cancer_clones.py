@@ -627,7 +627,8 @@ def patient_order_from_observations(observations_path: Path) -> list[str]:
                     fallback_ids.add(patient_id)
                     fallback_seen.append(patient_id)
 
-    return baseline_seen + fallback_seen
+    # A baseline assessment can appear after the patient's first follow-up.
+    return baseline_seen + [patient_id for patient_id in fallback_seen if patient_id not in baseline_ids]
 
 
 def clone_signature_for_genes(

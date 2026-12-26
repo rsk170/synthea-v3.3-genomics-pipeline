@@ -307,8 +307,13 @@ it was found in one, so rare variants remain possible.
 
 This step creates a breast-cancer passenger-only mutation pool from the `hg38` ICGC
 MAF by removing Table S3 driver genes, then deterministically assigns each
-synthetic patient with genomic sequencing to one source breast tumor sample and
+synthetic patient with clone groups (step 2) to one source breast tumor sample and
 transfers that sample’s passenger mutation set to the patient.
+
+Each of the 123 ICGC tumours is used for only one patient, so no two patients have the
+same passenger mutation set. In a cohort with more than 123 such patients, tumours are
+used again only after all of them have been used equally often, and the script prints a
+warning.
 
 ```bash
 python3 scripts/post_processing/build_breast_cancer_passenger_mutations.py \

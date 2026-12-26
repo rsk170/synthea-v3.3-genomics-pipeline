@@ -6,8 +6,9 @@ does not appear in the driver TSV gene column.
 
 The script writes two derived files without modifying the original MAF:
 1. a breast passenger-only MAF pool with the exact original MAF columns
-2. an assigned passenger mutation file where each synthetic patient is mapped to
-   one source tumor sample and receives all passenger rows from that sample
+2. an assigned passenger mutation file where each synthetic patient with clone
+   groups is mapped to one source tumor sample and receives all passenger rows
+   from that sample. No two patients share a sample until all have been used
 """
 
 from __future__ import annotations
@@ -16,11 +17,16 @@ import argparse
 import csv
 import hashlib
 import random
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from convert_variants_to_hg38 import ASSEMBLY, DEFAULT_OUTPUT, open_text
-from build_breast_cancer_clones import newest_observations_csv, patient_order_from_observations
+from build_breast_cancer_clones import (
+    DEFAULT_OUTPUT_NAME as DEFAULT_CLONE_GROUPS_NAME,
+    newest_observations_csv,
+    patient_order_from_observations,
+)
 
 
 DEFAULT_DRIVER_TSV_NAME = "TableS3_panorama_driver_mutations_ICGC_samples.controlled.tsv"
@@ -73,6 +79,15 @@ def parse_args() -> argparse.Namespace:
             "Path to observations.csv used to define patient ordering and to limit "
             "assignment to patients with genomic sequencing. Defaults to the newest "
             "output_runs/*/csv/observations.csv."
+        ),
+    )
+    parser.add_argument(
+        "--clone-groups",
+        type=Path,
+        help=(
+            "Path to the clone groups written in step 2. Only patients with clones "
+            "receive a source sample. Defaults to breast_cancer_clone_groups.csv next "
+            "to patients.csv."
         ),
     )
     parser.add_argument(
@@ -194,10 +209,21 @@ def load_patient_ids(patients_path: Path) -> list[str]:
     return patient_ids
 
 
-def load_ordered_genomic_patient_ids(
-    patients_path: Path, observations_path: Path
+def load_clone_patient_ids(clone_groups_path: Path) -> set[str]:
+    if not clone_groups_path.exists():
+        raise FileNotFoundError(
+            f"Clone groups not found: {clone_groups_path}. Run step 2 "
+            "(build_breast_cancer_clones.py) first or pass --clone-groups"
+        )
+    with clone_groups_path.open(newline="", encoding="utf-8") as handle:
+        return {row["patient_id"].strip() for row in csv.DictReader(handle)}
+
+
+def load_ordered_clone_patient_ids(
+    patients_path: Path, observations_path: Path, clone_groups_path: Path
 ) -> list[str]:
-    patient_ids = set(load_patient_ids(patients_path))
+    """Patients that get MAF files; the others would use up source samples for nothing."""
+    patient_ids = set(load_patient_ids(patients_path)) & load_clone_patient_ids(clone_groups_path)
     ordered_patient_ids = [
         patient_id
         for patient_id in patient_order_from_observations(observations_path)
@@ -205,17 +231,21 @@ def load_ordered_genomic_patient_ids(
     ]
     if not ordered_patient_ids:
         raise ValueError(
-            "No patients with genomic sequencing were found in observations.csv "
+            "No patients with clone groups and genomic sequencing were found "
             f"for cohort {patients_path.parent}"
         )
     return ordered_patient_ids
 
 
-def choose_source_sample(patient_id: str, source_samples: list[str]) -> str:
+def choose_source_sample(patient_id: str, source_samples: list[str], used: set[str]) -> str:
+    """Draw samples in the patient's own random order until one is still unused."""
     digest = hashlib.sha256(patient_id.encode("utf-8")).hexdigest()
     seed = int(digest[:16], 16)
     rng = random.Random(seed)
-    return source_samples[rng.randrange(len(source_samples))]
+    while True:
+        sample = source_samples[rng.randrange(len(source_samples))]
+        if sample not in used:
+            return sample
 
 
 def assign_source_samples(
@@ -226,8 +256,13 @@ def assign_source_samples(
         raise ValueError("No source samples are available for passenger assignment.")
 
     assignments: dict[str, str] = {}
-    for patient_id in patient_ids:
-        assignments[patient_id] = choose_source_sample(patient_id, source_samples)
+    used: set[str] = set()
+    # Allocate once per patient, in a stable order regardless of input row order.
+    for patient_id in sorted(set(patient_ids)):
+        if len(used) == len(source_samples):
+            used.clear()  # every sample has been used equally often: start again
+        assignments[patient_id] = choose_source_sample(patient_id, source_samples, used)
+        used.add(assignments[patient_id])
     return assignments
 
 
@@ -303,9 +338,13 @@ def main() -> None:
     driver_tsv_path = args.driver_tsv or resource_dir / DEFAULT_DRIVER_TSV_NAME
     patients_path = args.patients or newest_patients_csv(repo_root)
     observations_path = args.observations or newest_observations_csv(repo_root)
+    clone_groups_path = args.clone_groups or patients_path.with_name(DEFAULT_CLONE_GROUPS_NAME)
     passenger_maf_path = args.passenger_maf or resource_dir / DEFAULT_PASSENGER_POOL_NAME
     assigned_output_path = args.output or patients_path.with_name(DEFAULT_ASSIGNED_NAME)
 
+    patient_ids = load_ordered_clone_patient_ids(
+        patients_path, observations_path, clone_groups_path
+    )
     driver_genes = load_driver_genes(driver_tsv_path)
     (
         maf_fieldnames,
@@ -320,7 +359,6 @@ def main() -> None:
         project_prefix=args.project_prefix,
     )
 
-    patient_ids = load_ordered_genomic_patient_ids(patients_path, observations_path)
     assignments = assign_source_samples(patient_ids, sample_counts)
     assigned_stats = write_assigned_passenger_rows(
         passenger_maf_path=passenger_maf_path,
@@ -336,6 +374,7 @@ def main() -> None:
     print(f"Passenger-only MAF written: {passenger_maf_path}")
     print(f"Assigned passenger mutations written: {assigned_output_path}")
     print(f"Observations order source: {observations_path}")
+    print(f"Clone groups: {clone_groups_path}")
     for key in (
         "maf_rows_total",
         "project_rows_seen",
@@ -347,6 +386,12 @@ def main() -> None:
     print(f"patients_assigned: {assigned_stats['patients_assigned']}")
     print(f"source_samples_used: {assigned_stats['source_samples_used']}")
     print(f"assigned_rows_written: {assigned_stats['assigned_rows_written']}")
+    if len(assignments) > len(sample_counts):
+        print(
+            f"WARNING: {len(assignments)} patients but only {len(sample_counts)} source "
+            "tumours, so some patients share a tumour and have the same passenger mutations.",
+            file=sys.stderr,
+        )
 
 
 if __name__ == "__main__":

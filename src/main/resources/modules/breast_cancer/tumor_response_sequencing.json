@@ -490,7 +490,7 @@
               }
             ]
           },
-          "transition": "Set_Trend_HER2_Decreasing_V2"
+          "transition": "HER2_ERBB3_Improving_V2"
         },
         {
           "condition": {
@@ -515,7 +515,7 @@
               }
             ]
           },
-          "transition": "Set_Trend_HER2_Increasing_With_Treatment_V2"
+          "transition": "HER2_PTEN_Worsening_V2"
         },
         {
           "condition": {
@@ -535,24 +535,12 @@
               }
             ]
           },
-          "transition": "Set_Trend_HER2_Increasing_Final_V2"
+          "transition": "CDK46_Response_Gate"
         },
         {
           "transition": "CDK46_Response_Gate"
         }
       ]
-    },
-    "Set_Trend_HER2_Decreasing": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_HER2",
-      "value": "decreasing",
-      "direct_transition": "HER2_BRAF"
-    },
-    "Set_Trend_HER2_Increasing": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_HER2",
-      "value": "increasing",
-      "direct_transition": "CDK46_Response_Gate"
     },
     "HER2_BRAF": {
       "type": "Simple",
@@ -1324,46 +1312,13 @@
           "transition": "Set_Trend_NCOR2_Stable"
         },
         {
-          "transition": "Stable_Treatment_HER2"
+          "transition": "Stable_Treatment_PGR"
         }
       ]
     },
     "Set_Trend_NCOR2_Stable": {
       "type": "SetAttribute",
       "attribute": "clone_trend_NCOR2",
-      "value": "stable",
-      "direct_transition": "Stable_Treatment_HER2"
-    },
-    "Stable_Treatment_HER2": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "breast_cancer_HER2",
-                "operator": "==",
-                "value": "HER2-positive"
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_HER2",
-                "operator": "is nil"
-              }
-            ]
-          },
-          "transition": "Set_Trend_HER2_Stable"
-        },
-        {
-          "transition": "Stable_Treatment_PGR"
-        }
-      ]
-    },
-    "Set_Trend_HER2_Stable": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_HER2",
       "value": "stable",
       "direct_transition": "Stable_Treatment_PGR"
     },
@@ -2800,45 +2755,12 @@
             "operator": "==",
             "value": "post_chemo"
           },
-          "transition": "Stable_Current_Treatment_HER2"
-        },
-        {
-          "transition": "Unknown_Current_Treatment_HER2"
-        }
-      ]
-    },
-    "Unknown_Current_Treatment_HER2": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "breast_cancer_HER2",
-                "operator": "==",
-                "value": "HER2-positive"
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_HER2",
-                "operator": "is nil"
-              }
-            ]
-          },
-          "transition": "Set_Trend_HER2_Current_Treatment_Unknown"
+          "transition": "Stable_Current_Treatment_ESR1"
         },
         {
           "transition": "Unknown_Current_Treatment_ESR1"
         }
       ]
-    },
-    "Set_Trend_HER2_Current_Treatment_Unknown": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_HER2",
-      "value": "unknown",
-      "direct_transition": "Unknown_Current_Treatment_ESR1"
     },
     "Unknown_Current_Treatment_ESR1": {
       "type": "Simple",
@@ -3070,69 +2992,6 @@
       "attribute": "clone_trend_FAT1",
       "value": "unknown",
       "direct_transition": "Stable_ARID1A"
-    },
-    "Stable_Current_Treatment_HER2": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "breast_cancer_HER2",
-                "operator": "==",
-                "value": "HER2-positive"
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_HER2",
-                "operator": "is nil"
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "HER2_medication",
-                "operator": "is not nil"
-              }
-            ]
-          },
-          "transition": "Set_Trend_HER2_Current_Treatment_Stable"
-        },
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "breast_cancer_HER2",
-                "operator": "==",
-                "value": "HER2-positive"
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_HER2",
-                "operator": "is nil"
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "tumor_response_sequencing_phase",
-                "operator": "==",
-                "value": "post_chemo"
-              }
-            ]
-          },
-          "transition": "Set_Trend_HER2_Current_Treatment_Stable"
-        },
-        {
-          "transition": "Stable_Current_Treatment_ESR1"
-        }
-      ]
-    },
-    "Set_Trend_HER2_Current_Treatment_Stable": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_HER2",
-      "value": "stable",
-      "direct_transition": "Stable_Current_Treatment_ESR1"
     },
     "Stable_Current_Treatment_ESR1": {
       "type": "Simple",
@@ -5579,7 +5438,7 @@
           "transition": "Record_Trend_NCOR2"
         },
         {
-          "transition": "Export_HER2"
+          "transition": "Export_PGR"
         }
       ]
     },
@@ -5595,36 +5454,6 @@
         }
       ],
       "attribute": "clone_trend_NCOR2",
-      "direct_transition": "Export_HER2"
-    },
-    "Export_HER2": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "clone_trend_HER2",
-            "operator": "is not nil"
-          },
-          "transition": "Record_Trend_HER2"
-        },
-        {
-          "transition": "Export_PGR"
-        }
-      ]
-    },
-    "Record_Trend_HER2": {
-      "type": "Observation",
-      "category": "laboratory",
-      "unit": "",
-      "codes": [
-        {
-          "system": "LOINC",
-          "code": "69548-6",
-          "display": "Post-treatment clone trend HER2"
-        }
-      ],
-      "attribute": "clone_trend_HER2",
       "direct_transition": "Export_PGR"
     },
     "Export_PGR": {
@@ -7864,24 +7693,6 @@
       ],
       "attribute": "clone_trend_AKT1",
       "direct_transition": "Export_TP53"
-    },
-    "Set_Trend_HER2_Decreasing_V2": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_HER2",
-      "value": "decreasing",
-      "direct_transition": "HER2_ERBB3_Improving_V2"
-    },
-    "Set_Trend_HER2_Increasing_With_Treatment_V2": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_HER2",
-      "value": "increasing",
-      "direct_transition": "HER2_PTEN_Worsening_V2"
-    },
-    "Set_Trend_HER2_Increasing_Final_V2": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_HER2",
-      "value": "increasing",
-      "direct_transition": "CDK46_Response_Gate"
     },
     "HER2_ERBB3_Improving_V2": {
       "type": "Simple",

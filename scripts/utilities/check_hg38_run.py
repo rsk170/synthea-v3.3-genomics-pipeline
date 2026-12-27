@@ -24,8 +24,13 @@ def read_table(path, delimiter=","):
         return list(csv.DictReader(handle, delimiter=delimiter))
 
 
-def canonical(gene):
-    return {"HER2": "ERBB2"}.get(gene.strip(), gene.strip())
+def her2_tests(rows):
+    """Compare the original clinical fields, including duplicate test results."""
+    return Counter(
+        tuple(row[key] for key in ("DATE", "PATIENT", "ENCOUNTER", "CATEGORY", "CODE",
+                                   "DESCRIPTION", "VALUE", "UNITS", "TYPE"))
+        for row in rows if row["CODE"] in {"85319-2", "85318-4"}
+    )
 
 
 def read_chain(path):
@@ -123,7 +128,8 @@ def check_run(run, fasta, chain):
         if len(files) != 1:
             continue
         rows = read_table(files[0], "\t")
-        expected = {canonical(gene) for gene in clone["genes"].split(";") if gene.strip()}
+        expected = {gene.strip() for gene in clone["genes"].split(";") if gene.strip()}
+        check("no legacy HER2 clone gene", "HER2" not in expected, key)
         found = {row["Hugo_Symbol"] for row in rows if row["mutation_origin"] == "driver"}
         check("clone MAF has exactly the clone's driver genes", expected == found, (key, expected ^ found))
         for row in rows:
@@ -173,12 +179,23 @@ def check_run(run, fasta, chain):
         check("MAF reference allele matches hg38", regions[chrom, start, end] == {observed}, (chrom, start))
 
     observations = read_table(folder / "observations_pruned_by_clone_vaf.csv")
+    if (folder / "observations.csv").is_file():
+        raw = read_table(folder / "observations.csv")
+        check("clinical HER2 tests preserved", her2_tests(raw) == her2_tests(observations))
+        explicit = {
+            row["PATIENT"] for row in raw
+            if (row["DESCRIPTION"] == "Genetic variant assessment"
+                and row["VALUE"] in {"ERBB2 mutation positive", "HER2 mutation positive"})
+            or row["DESCRIPTION"] == "Post-treatment clone trend ERBB2"
+        }
+        unsupported = {patient for patient, gene in drivers if gene == "ERBB2"} - explicit
+        check("ERBB2 drivers have separate genomic evidence", not unsupported, sorted(unsupported))
     reported = set()
     for row in observations:
         check("no hg19 in the observations", not re.search("hg19|GRCh37", " ".join(row.values())), row)
         if row["CODE"] != "81290-9":
             continue
-        gene = canonical(row["DESCRIPTION"].split(" mutation found")[0])
+        gene = row["DESCRIPTION"].split(" mutation found")[0].strip()
         reported.add((row["PATIENT"], gene))
         check("observation is marked GRCh38", row["genome_assembly"] == "GRCh38", row)
         check(

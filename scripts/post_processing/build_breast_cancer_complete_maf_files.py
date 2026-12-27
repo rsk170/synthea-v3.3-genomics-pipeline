@@ -27,6 +27,7 @@ import random
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from build_breast_cancer_clones import parse_clone_genes
 from convert_variants_to_hg38 import ASSEMBLY, HGVS
 from maf_identity import output_fields, synthetic_row
 
@@ -346,11 +347,7 @@ def load_clone_groups(path: Path) -> dict[str, list[dict[str, object]]]:
         for row in reader:
             patient_id = row["patient_id"].strip()
             clone_id = row["clone_id"].strip()
-            genes = [
-                canonical_gene_name(gene.strip())
-                for gene in row.get("genes", "").split(";")
-                if gene.strip()
-            ]
+            genes = parse_clone_genes(row.get("genes", ""))
             for gene in genes:
                 existing_clone = genes_seen_by_patient[patient_id].get(gene)
                 if existing_clone and existing_clone != clone_id:
@@ -385,6 +382,7 @@ def load_clone_proportion_metadata(path: Path) -> dict[tuple[str, str], dict[str
         for row in reader:
             patient_id = row["patient_id"].strip()
             clone_id = row["clone_id"].strip()
+            parse_clone_genes(row.get("genes", ""))
             dates: list[str] = []
             vaf_parts: list[str] = []
             for index in range(3):

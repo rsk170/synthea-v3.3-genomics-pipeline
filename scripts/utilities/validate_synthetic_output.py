@@ -39,7 +39,6 @@ GENOMIC_KEYWORDS = (
     "tumour",
 )
 THERAPY_DRIVER_GENES = {
-    "HER2",
     "ERBB2",
     "ESR1",
     "PGR",
@@ -69,10 +68,6 @@ THERAPY_TERMS = (
     "estrogen",
     "progesterone",
 )
-GENE_ALIASES = {
-    "HER2": {"HER2", "ERBB2"},
-    "ERBB2": {"HER2", "ERBB2"},
-}
 
 
 @dataclass
@@ -286,14 +281,9 @@ def split_genes(value: object) -> set[str]:
     return {gene.strip().upper() for gene in re.split(r"[;,|]\s*", text) if gene.strip()}
 
 
-def gene_equivalents(gene: str) -> set[str]:
-    normalized = str(gene).strip().upper()
-    return GENE_ALIASES.get(normalized, {normalized})
-
-
 def gene_present_in_set(gene: str, genes: set[str]) -> bool:
     normalized_genes = {str(value).strip().upper() for value in genes}
-    return bool(gene_equivalents(gene) & normalized_genes)
+    return str(gene).strip().upper() in normalized_genes
 
 
 def extract_genes_from_dataframe(df: pd.DataFrame | None, known_genes: set[str]) -> set[str]:
@@ -570,6 +560,13 @@ def clone_checks(
         clone_genes_by_patient_clone[(patient_id, clone_id)].update(genes)
         all_clone_genes.update(genes)
 
+    if genes_col:
+        add_metric(
+            metrics, "clone_consistency", "no legacy HER2 clone genes",
+            status_from_bool("HER2" not in all_clone_genes), int("HER2" in all_clone_genes),
+            "0", "Rebuild legacy clones from observations.csv. Clinical HER2 tests are separate from ERBB2 variants."
+        )
+
     if type_col:
         missing_founding = []
         for patient_id, group in clone_df.groupby(pcol):
@@ -841,14 +838,13 @@ def proxy_checks(
     if observations_df is not None and not observations_df.empty:
         text = observations_df.astype(str).agg(" ".join, axis=1).str.lower()
         receptor_mentions += int(text.apply(lambda value: any(term in value for term in ("her2", "erbb2", "estrogen", "progesterone", " er ", " pr "))).sum())
-    if therapy_mentions or receptor_mentions:
-        gene_support = sum(
-            1 for genes in clone_genes_by_patient_clone.values()
-            if genes & {"HER2", "ERBB2", "ESR1", "PGR"}
-        )
-        add_metric(metrics, "proxy_integrated_use_case", "HER2/ER/PR clinical terms have genomic context", "PASS" if gene_support else "WARNING", f"{therapy_mentions} therapy rows; {receptor_mentions} receptor-like rows; {gene_support} clone gene contexts", "therapy/receptor mentions plus HER2/ER/PR-related genes where present", "Proxy check only; terminology is detected by simple text search.")
-    else:
-        add_metric(metrics, "proxy_integrated_use_case", "HER2/ER/PR clinical terms have genomic context", "NA", "no therapy/receptor terms detected", "therapy/receptor fields or medication names", "Required terms were not found in medications/observations.")
+    add_metric(
+        metrics, "proxy_integrated_use_case", "clinical therapy and receptor terms",
+        "PASS" if therapy_mentions or receptor_mentions else "NA",
+        f"{therapy_mentions} therapy rows, {receptor_mentions} receptor-like rows",
+        "therapy or receptor terms present",
+        "Clinical terminology only. Receptor status does not establish a sequence variant."
+    )
 
 
 def write_outputs(metrics: list[Metric], output_dir: Path, summary: dict[str, object]) -> dict[str, Path]:

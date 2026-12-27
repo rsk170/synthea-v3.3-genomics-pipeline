@@ -242,6 +242,14 @@ Output:
 
 - `output_runs/output_bc_run1/csv/breast_cancer_clone_groups.csv`
 
+Clinical HER2 results (immune stain and FISH) stay in the observations file.
+They can affect subtype and treatment decisions but do not establish an ERBB2
+sequence variant. The genomic workflow does not simulate ERBB2 amplification.
+When using older Synthea exports, start from the original `observations.csv`
+in a fresh run directory and rebuild all derived files from step 2 onward.
+Old `Post-treatment clone trend HER2` rows are ignored. An explicit ERBB2
+genetic finding remains separate.
+
 ### 3. Assign clone proportions over time
 
 This step assigns relative abundance trajectories to the reconstructed clones

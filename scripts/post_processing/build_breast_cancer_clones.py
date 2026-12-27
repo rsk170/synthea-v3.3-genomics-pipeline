@@ -3,7 +3,6 @@
 
 The script reconstructs per-patient clone groupings from:
 - baseline genomic profile genes from "Genetic variant assessment"
-- baseline HER2 positivity from HER2 IHC observations
 - later post-treatment clone-trend observations
 
 Clone construction rules:
@@ -73,8 +72,8 @@ SENSITIVE_POOLS = {
         ["PIK3CA", "STK11", "AKT1", "ESR1", "GATA3", "MAP3K1", "MAP2K4"],
     ],
     "her2": [
-        ["ERBB3", "PIK3CA", "HER2"],
-        ["ERBB3", "PIK3CA", "FCGR2A", "HER2"],
+        ["ERBB3", "PIK3CA"],
+        ["ERBB3", "PIK3CA", "FCGR2A"],
     ],
     "cdk46": [
         ["PIK3CA", "ESR1"],
@@ -84,7 +83,7 @@ SENSITIVE_POOLS = {
 RESISTANCE_POOLS = {
     "chemo": ["TP53", "CHEK2"],
     "endocrine": ["ARID1A", "RUNX1", "CTCF", "TP53", "NF1", "ESR1"],
-    "her2": ["PTEN", "PIK3CA", "HER2"],
+    "her2": ["PTEN", "PIK3CA"],
     "cdk46": ["RB1", "FAT1", "PTEN", "NF1"],
 }
 NONINFORMATIVE_STATES = {"unknown", "missing"}
@@ -152,8 +151,28 @@ def newest_observations_csv(repo_root: Path) -> Path:
 
 def extract_baseline_gene(value: str) -> str | None:
     if value.endswith(BASELINE_POSITIVE_SUFFIX):
-        return value[: -len(BASELINE_POSITIVE_SUFFIX)]
+        gene = value[: -len(BASELINE_POSITIVE_SUFFIX)]
+        # Only an explicit genetic assessment can supply this baseline driver.
+        return "ERBB2" if gene == "HER2" else gene
     return None
+
+
+def extract_trend_gene(description: str) -> str | None:
+    """Older exports contain a HER2 trend inferred solely from receptor status."""
+    if not description.startswith(POST_TREATMENT_PREFIX):
+        return None
+    gene = description[len(POST_TREATMENT_PREFIX) :].strip()
+    return gene if gene and gene != "HER2" else None
+
+
+def parse_clone_genes(value: str) -> list[str]:
+    genes = [gene.strip() for gene in value.split(";") if gene.strip()]
+    if "HER2" in genes:
+        raise ValueError(
+            "Legacy HER2 clone found. Rebuild clone groups and proportions from "
+            "observations.csv before generating variant observations and MAFs."
+        )
+    return genes
 
 
 def signature_key(signature: tuple[str, ...]) -> str:
@@ -538,9 +557,7 @@ def load_patient_data(observations_path: Path) -> dict[str, dict]:
     patients: dict[str, dict] = defaultdict(
         lambda: {
             "genomic_dates": set(),
-            "her2_dates": set(),
             "baseline_driver_genes": set(),
-            "special_baseline_genes": set(),
             "trend_dates": set(),
             "gene_trends": defaultdict(dict),
             "her2_status": None,
@@ -569,9 +586,6 @@ def load_patient_data(observations_path: Path) -> dict[str, dict]:
 
             if description == HER2_IHC_DESCRIPTION:
                 patient["her2_status"] = value
-                if value == HER2_POSITIVE_VALUE:
-                    patient["her2_dates"].add(date)
-                    patient["special_baseline_genes"].add("HER2")
                 continue
 
             if description == ER_IHC_DESCRIPTION:
@@ -590,11 +604,10 @@ def load_patient_data(observations_path: Path) -> dict[str, dict]:
                 patient["responses"].add(value)
                 continue
 
-            if description.startswith(POST_TREATMENT_PREFIX):
-                gene = description[len(POST_TREATMENT_PREFIX) :].strip()
-                if gene:
-                    patient["trend_dates"].add(date)
-                    patient["gene_trends"][gene][date] = value
+            gene = extract_trend_gene(description)
+            if gene:
+                patient["trend_dates"].add(date)
+                patient["gene_trends"][gene][date] = value
 
     return patients
 
@@ -610,19 +623,13 @@ def patient_order_from_observations(observations_path: Path) -> list[str]:
         for row in reader:
             patient_id = row["PATIENT"].strip()
             description = row["DESCRIPTION"].strip()
-            value = row["VALUE"].strip()
-
-            is_baseline_row = (
-                description == GENETIC_ASSESSMENT_DESCRIPTION
-                or (description == HER2_IHC_DESCRIPTION and value == HER2_POSITIVE_VALUE)
-            )
-            if is_baseline_row:
+            if description == GENETIC_ASSESSMENT_DESCRIPTION:
                 if patient_id not in baseline_ids:
                     baseline_ids.add(patient_id)
                     baseline_seen.append(patient_id)
                 continue
 
-            if description.startswith(POST_TREATMENT_PREFIX):
+            if extract_trend_gene(description):
                 if patient_id not in baseline_ids and patient_id not in fallback_ids:
                     fallback_ids.add(patient_id)
                     fallback_seen.append(patient_id)
@@ -644,8 +651,6 @@ def signature_state_for_date(patient_data: dict, gene: str, date: str) -> str:
 def baseline_date(patient_data: dict) -> str | None:
     if patient_data["genomic_dates"]:
         return min(patient_data["genomic_dates"])
-    if patient_data["her2_dates"]:
-        return min(patient_data["her2_dates"])
     return None
 
 
@@ -670,7 +675,6 @@ def build_clone_rows(
             continue
         genes = sorted(
             set(patient["baseline_driver_genes"])
-            | set(patient["special_baseline_genes"])
             | set(patient["gene_trends"].keys())
         )
 

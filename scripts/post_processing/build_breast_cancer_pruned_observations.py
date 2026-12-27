@@ -44,10 +44,10 @@ from convert_variants_to_hg38 import (
     open_text,
 )
 from build_breast_cancer_clones import (
-    BASELINE_POSITIVE_SUFFIX,
     GENETIC_ASSESSMENT_DESCRIPTION,
-    HER2_IHC_DESCRIPTION,
-    HER2_POSITIVE_VALUE,
+    extract_baseline_gene,
+    extract_trend_gene,
+    parse_clone_genes,
     newest_observations_csv,
     POST_TREATMENT_PREFIX,
 )
@@ -60,7 +60,6 @@ DEFAULT_CIVIC_DRIVER_VARIANTS_NAME = "civic_breast_cancer_driver_variants_hg38.c
 DEFAULT_DRIVER_VARIANTS_NAME = "breast_cancer_driver_variants_hg38.csv"
 DEFAULT_NON_DISRUPTIVE_VARIANTS_NAME = "breast_cancer_non_disruptive_variants_hg38.csv"
 DEFAULT_MEDICATIONS_NAME = "medications.csv"
-HER2_FISH_DESCRIPTION = "HER2 [Presence] in Breast cancer specimen by FISH"
 GENE_ALIASES = {"HER2": "ERBB2"}
 CIVIC_TREND_TO_TYPE = {"decreasing": "sensitivity", "increasing": "resistance"}
 CIVIC_DRUG_ALIASES = {
@@ -216,40 +215,20 @@ def newest_clone_proportions_csv(repo_root: Path) -> Path:
     return candidates[0]
 
 
-def extract_baseline_gene(value: str) -> str | None:
-    if value.endswith(BASELINE_POSITIVE_SUFFIX):
-        return value[: -len(BASELINE_POSITIVE_SUFFIX)]
-    return None
-
-
 def canonical_gene_name(gene: str) -> str:
     return GENE_ALIASES.get(gene, gene)
 
 
 def is_genomic_source_row(row: dict[str, str]) -> bool:
     description = row["DESCRIPTION"].strip()
-    return (
-        description == GENETIC_ASSESSMENT_DESCRIPTION
-        or description == HER2_IHC_DESCRIPTION
-        or description == HER2_FISH_DESCRIPTION
-        or description.startswith(POST_TREATMENT_PREFIX)
-    )
+    return description == GENETIC_ASSESSMENT_DESCRIPTION or description.startswith(POST_TREATMENT_PREFIX)
 
 
 def source_row_to_gene(row: dict[str, str]) -> str | None:
     description = row["DESCRIPTION"].strip()
-    value = row["VALUE"].strip()
-
     if description == GENETIC_ASSESSMENT_DESCRIPTION:
-        return extract_baseline_gene(value)
-
-    if description == HER2_IHC_DESCRIPTION and value == HER2_POSITIVE_VALUE:
-        return "HER2"
-
-    if description.startswith(POST_TREATMENT_PREFIX):
-        return description[len(POST_TREATMENT_PREFIX) :].strip()
-
-    return None
+        return extract_baseline_gene(row["VALUE"].strip())
+    return extract_trend_gene(description)
 
 
 def load_low_vaf_targets(
@@ -265,7 +244,7 @@ def load_low_vaf_targets(
         reader = csv.DictReader(handle)
         for row in reader:
             patient_id = row["patient_id"].strip()
-            genes = [gene.strip() for gene in row["genes"].split(";") if gene.strip()]
+            genes = parse_clone_genes(row["genes"])
             if not genes:
                 continue
 
@@ -306,7 +285,7 @@ def load_clone_vaf_map(
         reader = csv.DictReader(handle)
         for row in reader:
             patient_id = row["patient_id"].strip()
-            genes = [gene.strip() for gene in row["genes"].split(";") if gene.strip()]
+            genes = parse_clone_genes(row["genes"])
             if not genes:
                 continue
 
@@ -356,9 +335,6 @@ def load_clone_vaf_map(
             for (genes, _), adjusted_vaf in zip(visible_records, rounded_values):
                 for gene in genes:
                     gene_vafs[patient_id][date][gene] = adjusted_vaf
-                    canonical_gene = canonical_gene_name(gene)
-                    if canonical_gene != gene:
-                        gene_vafs[patient_id][date][canonical_gene] = adjusted_vaf
 
     return gene_vafs, stats
 
@@ -372,11 +348,7 @@ def load_founding_gene_map(clone_proportions_path: Path) -> dict[str, set[str]]:
             if row["clone_type"].strip() != "founding":
                 continue
             patient_id = row["patient_id"].strip()
-            genes = [gene.strip() for gene in row["genes"].split(";") if gene.strip()]
-            for gene in genes:
-                founding_genes[patient_id].add(gene)
-                canonical_gene = canonical_gene_name(gene)
-                founding_genes[patient_id].add(canonical_gene)
+            founding_genes[patient_id].update(parse_clone_genes(row["genes"]))
 
     return founding_genes
 
@@ -394,30 +366,11 @@ def lookup_gene_vaf(
         return exact
 
     description = row["DESCRIPTION"].strip()
-    if description == GENETIC_ASSESSMENT_DESCRIPTION or description == HER2_IHC_DESCRIPTION:
+    if description == GENETIC_ASSESSMENT_DESCRIPTION:
         for candidate_date in sorted(patient_vafs):
             vaf = patient_vafs[candidate_date].get(gene)
             if vaf is not None:
                 return vaf
-    return None
-
-
-def lookup_gene_vaf_date(
-    row: dict[str, str],
-    gene: str,
-    gene_vafs: dict[str, dict[str, dict[str, float]]],
-) -> str | None:
-    patient_id = row["PATIENT"].strip()
-    date = row["DATE"].strip()
-    patient_vafs = gene_vafs.get(patient_id, {})
-    if gene in patient_vafs.get(date, {}):
-        return date
-
-    description = row["DESCRIPTION"].strip()
-    if description == GENETIC_ASSESSMENT_DESCRIPTION or description == HER2_IHC_DESCRIPTION:
-        for candidate_date in sorted(patient_vafs):
-            if gene in patient_vafs[candidate_date]:
-                return candidate_date
     return None
 
 
@@ -432,7 +385,7 @@ def row_should_be_removed(
     if not gene:
         return False
 
-    if row["DESCRIPTION"].strip() == GENETIC_ASSESSMENT_DESCRIPTION or row["DESCRIPTION"].strip() == HER2_IHC_DESCRIPTION:
+    if row["DESCRIPTION"].strip() == GENETIC_ASSESSMENT_DESCRIPTION:
         return gene in baseline_genes_to_remove.get(patient_id, set())
 
     return gene in dated_genes_to_remove.get(patient_id, {}).get(date, set())
@@ -504,10 +457,7 @@ def load_latest_gene_trends(
         reader = csv.DictReader(handle)
         for row in reader:
             description = row["DESCRIPTION"].strip()
-            if not description.startswith(POST_TREATMENT_PREFIX):
-                continue
-
-            gene = description[len(POST_TREATMENT_PREFIX) :].strip()
+            gene = extract_trend_gene(description)
             if not gene:
                 continue
 
@@ -728,13 +678,6 @@ def add_sample_ids(rows: list[dict[str, str]], clone_proportions_path: Path) -> 
         row["sample_id"] = sample
 
 
-def is_shadowed_alias_gene(gene: str, genes_for_date: dict[str, float]) -> bool:
-    for alias, canonical in GENE_ALIASES.items():
-        if gene == canonical and alias in genes_for_date:
-            return True
-    return False
-
-
 def transform_observations(
     observations_path: Path,
     baseline_genes_to_remove: dict[str, set[str]],
@@ -763,56 +706,6 @@ def transform_observations(
                 continue
 
             description = row["DESCRIPTION"].strip()
-            if description in {HER2_IHC_DESCRIPTION, HER2_FISH_DESCRIPTION}:
-                kept_rows.append(row)
-                stats["her2_baseline_rows_kept"] += 1
-
-                if description == HER2_FISH_DESCRIPTION or row["VALUE"].strip() != HER2_POSITIVE_VALUE:
-                    continue
-
-                gene = "HER2"
-                if row_should_be_removed(row, baseline_genes_to_remove, dated_genes_to_remove):
-                    continue
-
-                patient_id = row["PATIENT"].strip()
-                vaf_pct = lookup_gene_vaf(row, gene, gene_vafs)
-                if vaf_pct is None:
-                    stats["her2_variant_groups_skipped_without_vaf"] += 1
-                    continue
-                cache_key = (patient_id, gene)
-                if cache_key not in patient_variant_cache:
-                    patient_variant_cache[cache_key] = choose_patient_gene_variant(
-                        patient_id,
-                        gene,
-                        civic_variants,
-                        latest_gene_trends,
-                        patient_medications,
-                        driver_variants,
-                        non_disruptive_variants,
-                    )
-                variant_row, variant_source = patient_variant_cache[cache_key]
-                clonal_role = (
-                    FOUNDING_ROLE_VALUE
-                    if gene in founding_genes.get(patient_id, set())
-                    else SUBCLONAL_ROLE_VALUE
-                )
-                variant_base_row = row
-                vaf_date = lookup_gene_vaf_date(row, gene, gene_vafs)
-                if vaf_date and vaf_date != row["DATE"].strip():
-                    variant_base_row = dict(row)
-                    variant_base_row["DATE"] = vaf_date
-                    stats["her2_variant_groups_moved_to_clone_timepoint"] += 1
-                group_rows = build_variant_observation_group(
-                    variant_base_row, gene, variant_row, vaf_pct, clonal_role
-                )
-                kept_rows.extend(group_rows)
-                stats["variant_groups_emitted"] += 1
-                stats["standardized_variant_rows_added"] += len(group_rows)
-                stats[f"variant_groups_emitted_{variant_source}"] += 1
-                if vaf_pct is None:
-                    stats["variant_groups_missing_vaf"] += 1
-                continue
-
             gene = source_row_to_gene(row)
 
             if gene is None:
@@ -835,8 +728,6 @@ def transform_observations(
                     stats["baseline_rows_removed"] += 1
                 elif description.startswith(POST_TREATMENT_PREFIX):
                     stats["post_treatment_rows_removed"] += 1
-                elif description == HER2_IHC_DESCRIPTION:
-                    stats["her2_rows_removed"] += 1
                 continue
 
             patient_id = row["PATIENT"].strip()
@@ -883,8 +774,6 @@ def transform_observations(
             seen_genes = post_treatment_seen_genes.get(encounter_key, set())
             for gene in sorted(genes_for_date):
                 if gene in seen_genes:
-                    continue
-                if is_shadowed_alias_gene(gene, genes_for_date):
                     continue
                 if gene in dated_genes_to_remove.get(patient_id, {}).get(date, set()):
                     continue
@@ -1130,20 +1019,10 @@ def main() -> int:
     print(f"Rows removed from source observations: {transform_stats['total_rows_removed']}")
     print(f"Baseline mutation rows removed: {transform_stats['baseline_rows_removed']}")
     print(f"Post-treatment trend rows removed: {transform_stats['post_treatment_rows_removed']}")
-    print(f"HER2 rows removed: {transform_stats['her2_rows_removed']}")
-    print(f"HER2 baseline rows kept unchanged: {transform_stats['her2_baseline_rows_kept']}")
-    print(
-        "HER2 variant groups moved to clone timepoint: "
-        f"{transform_stats['her2_variant_groups_moved_to_clone_timepoint']}"
-    )
-    print(f"Non-positive or FISH genomic rows suppressed: {transform_stats['genomic_source_rows_suppressed']}")
+    print(f"Genomic rows without an eligible gene suppressed: {transform_stats['genomic_source_rows_suppressed']}")
     print(
         "Genomic rows suppressed without clone VAF: "
         f"{transform_stats['genomic_rows_suppressed_without_clone_vaf']}"
-    )
-    print(
-        "HER2 variant groups skipped without clone VAF: "
-        f"{transform_stats['her2_variant_groups_skipped_without_vaf']}"
     )
     print(f"Variant groups emitted: {transform_stats['variant_groups_emitted']}")
     print(

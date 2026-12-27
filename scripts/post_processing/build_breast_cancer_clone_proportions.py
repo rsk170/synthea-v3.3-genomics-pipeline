@@ -19,6 +19,7 @@ from build_breast_cancer_clones import (
     build_clone_rows,
     load_patient_data,
     newest_observations_csv,
+    parse_clone_genes,
     patient_order_from_observations,
     write_rows as write_clone_group_rows,
 )
@@ -121,7 +122,7 @@ def load_clone_groups(path: Path) -> dict[str, list[dict]]:
                 "timepoint_dates": timepoint_dates,
                 "signature_key": row["signature_key"].strip(),
                 "gene_count": int(row["gene_count"]),
-                "genes": row["genes"].strip(),
+                "genes": ";".join(parse_clone_genes(row["genes"])),
                 "cumulative_gene_count": int(row["cumulative_gene_count"]),
             }
             parsed_row["states"] = parse_signature_key(parsed_row["signature_key"], timepoint_count)

@@ -1,0 +1,94 @@
+"""Medication identity and the source of treatment-related driver assignments."""
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'scripts/post_processing'))
+import build_breast_cancer_pruned_observations as observations
+
+
+class MedicationMatchingTest(unittest.TestCase):
+    def test_synthea_her2_products_by_code_and_description(self):
+        module = ROOT / 'src/main/resources/modules/breast_cancer/hormonetherapy_breast.json'
+        states = json.loads(module.read_text(encoding='utf-8'))['states']
+        expected = {
+            'Trastuzumab_her2': 'Trastuzumab',
+            'Ado_trastuzumab_emtansine': 'Ado-trastuzumab emtansine',
+            'Lapatinib': 'Lapatinib',
+            'Neratinib': 'Neratinib',
+        }
+        for state, drug in expected.items():
+            product, = states[state]['codes']
+            with self.subTest(state=state):
+                self.assertEqual(product['system'], 'RxNorm')
+                self.assertEqual(observations.medication_to_civic_drugs(
+                    '', str(product['code'])), {drug})
+                self.assertEqual(observations.medication_to_civic_drugs(
+                    product['display']), {drug})
+
+    def test_conjugate_descriptions_do_not_match_trastuzumab(self):
+        for name, drug in [
+            ('Ado-trastuzumab emtansine 100 MG Injection', 'Ado-trastuzumab emtansine'),
+            ('ado-trastuzumab', 'Ado-trastuzumab emtansine'),
+            ('TRASTUZUMAB EMTANSINE', 'Ado-trastuzumab emtansine'),
+            ('T-DM1', 'Ado-trastuzumab emtansine'),
+            ('Kadcyla', 'Ado-trastuzumab emtansine'),
+            ('fam-trastuzumab deruxtecan-nxki', 'Trastuzumab deruxtecan'),
+            ('Trastuzumab deruxtecan (Enhertu)', 'Trastuzumab deruxtecan'),
+            ('Enhertu', 'Trastuzumab deruxtecan'),
+        ]:
+            with self.subTest(name=name):
+                self.assertEqual(observations.medication_to_civic_drugs(name, 'unknown'), {drug})
+
+    def test_older_csv_without_code_and_other_treatments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'medications.csv'
+            path.write_text('PATIENT,START,DESCRIPTION\n'
+                            'p,d1,ado-trastuzumab emtansine 100 MG Injection\n'
+                            'p,d2,Tamoxifen 10 MG Oral Tablet\n'
+                            'p,d3,5 ML fulvestrant 50 MG/ML Prefilled Syringe\n'
+                            'p,d4,10 ML Doxorubicin Hydrochloride 2 MG/ML Injection\n'
+                            'p,d5,palbociclib 100 MG Oral Capsule\n')
+            self.assertEqual(observations.load_patient_civic_medications(path)['p'], [
+                ('d1', 'Ado-trastuzumab emtansine'), ('d2', 'Tamoxifen'),
+                ('d3', 'Fulvestrant'), ('d4', 'Doxorubicin'), ('d5', 'Palbociclib')])
+
+    def test_same_variant_can_have_different_selection_sources(self):
+        # Both libraries deliberately contain the same allele. Only the CIViC row
+        # has a treatment association. The code must override an ambiguous label.
+        variant = {'hgvs_genomic': 'shared', 'icgc_breast_tumours': 1}
+        civic = {'PIK3CA': [dict(variant, drug_name='Trastuzumab', type='resistance')]}
+        drivers = {'PIK3CA': [variant]}
+        patients = ['tdm1', 'trastuzumab', 'both', 'enhertu']
+        trends = {(p, 'PIK3CA'): ('d2', 'increasing') for p in patients}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'medications.csv'
+            path.write_text('PATIENT,START,CODE,DESCRIPTION\n'
+                            'tdm1,d1,1658084,Trastuzumab\n'
+                            'trastuzumab,d1,2119714,\n'
+                            'both,d1,1658084,T-DM1\n'
+                            'both,d1,2119714,Trastuzumab\n'
+                            'enhertu,d1,,Trastuzumab deruxtecan\n')
+            meds = observations.load_patient_civic_medications(path)
+            self.assertEqual(observations.civic_medications_for_patient('both', 'd2', meds),
+                             ['Ado-trastuzumab emtansine', 'Trastuzumab'])
+            clones = Path(tmp) / 'proportions.csv'
+            clones.write_text('patient_id,clone_id,genes,t0_date,t0_vaf_pct,t1_date,t1_vaf_pct,t2_date,t2_vaf_pct\n'
+                              + ''.join(f'{p},clone_1,PIK3CA,d1,1,d2,4,,\n' for p in patients))
+            rows = observations.assign_clone_drivers(
+                clones, 5, [], {}, civic, trends, meds, drivers, {})
+        self.assertEqual({row['genomic_change'] for row in rows}, {'shared'})
+        self.assertEqual({row['patient_id']: row['variant_source'] for row in rows}, {
+            'tdm1': 'driver', 'trastuzumab': 'civic', 'both': 'civic', 'enhertu': 'driver'})
+
+    def test_tdm1_library_names_only_match_tdm1(self):
+        for name in ('Trastuzumab emtansine', 'Ado-trastuzumab emtansine'):
+            with self.subTest(name=name):
+                self.assertEqual(observations.normalize_civic_drug_name(name),
+                                 'Ado-trastuzumab emtansine')
+        self.assertEqual(observations.normalize_civic_drug_name('Trastuzumab'), 'Trastuzumab')
+        self.assertIsNone(observations.normalize_civic_drug_name('Trastuzumab + other drug'))

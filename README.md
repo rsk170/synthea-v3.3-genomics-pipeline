@@ -242,14 +242,6 @@ Output:
 
 - `output_runs/output_bc_run1/csv/breast_cancer_clone_groups.csv`
 
-Clinical HER2 results (immune stain and FISH) stay in the observations file.
-They can affect subtype and treatment decisions but do not establish an ERBB2
-sequence variant. The genomic workflow does not simulate ERBB2 amplification.
-When using older Synthea exports, start from the original `observations.csv`
-in a fresh run directory and rebuild all derived files from step 2 onward.
-Old `Post-treatment clone trend HER2` rows are ignored. An explicit ERBB2
-genetic finding remains separate.
-
 ### 3. Assign clone proportions over time
 
 This step assigns relative abundance trajectories to the reconstructed clones
@@ -310,6 +302,9 @@ one of them is used, otherwise a variant from the generic driver library. In bot
 choice is weighted by how many of the 123 ICGC breast tumours carry the variant, counted in
 `icgc_breast_cancer_variants_hg38.maf.gz`. A variant found in none of them is treated as if
 it was found in one, so rare variants remain possible.
+
+The `variant_source` column in `breast_cancer_driver_assignments.csv` shows which library
+each variant came from.
 
 ### 5. Assign passenger mutations
 

@@ -32,6 +32,7 @@ import argparse
 import csv
 import hashlib
 import random
+import re
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -61,6 +62,23 @@ DEFAULT_DRIVER_VARIANTS_NAME = "breast_cancer_driver_variants_hg38.csv"
 DEFAULT_NON_DISRUPTIVE_VARIANTS_NAME = "breast_cancer_non_disruptive_variants_hg38.csv"
 DEFAULT_MEDICATIONS_NAME = "medications.csv"
 CIVIC_TREND_TO_TYPE = {"decreasing": "sensitivity", "increasing": "resistance"}
+# RxNorm products in breast_cancer/hormonetherapy_breast.json.
+TDM1 = "Ado-trastuzumab emtansine"
+HER2_DRUG_RXNORM_CODES = {
+    "2119714": "Trastuzumab",  # With hyaluronidase
+    "1658084": TDM1,
+    "672149": "Lapatinib",
+    "1940648": "Neratinib",
+}
+# Resolve conjugates before looking for the embedded name "trastuzumab".
+TRASTUZUMAB_CONJUGATES = {
+    TDM1: re.compile(
+        r"\b(?:ado\W+trastuzumab(?:\W+emtansine)?|trastuzumab\W+emtansine|t\W*dm\W*1|kadcyla)\b"
+    ),
+    "Trastuzumab deruxtecan": re.compile(
+        r"\b(?:(?:fam\W+)?trastuzumab\W+deruxtecan(?:\W+nxki)?|t\W*dxd|enhertu)\b"
+    ),
+}
 CIVIC_DRUG_ALIASES = {
     "doxorubicin": "Doxorubicin",
     "fulvestrant": "Fulvestrant",
@@ -435,11 +453,23 @@ def choose_by_frequency(pool: list[dict[str, str]], rng) -> dict[str, str]:
 
 
 def normalize_civic_drug_name(name: str) -> str | None:
-    return CIVIC_DRUG_ALIASES.get(name.strip().lower())
+    lower = name.strip().lower()
+    for product, pattern in TRASTUZUMAB_CONJUGATES.items():
+        if pattern.fullmatch(lower):
+            return product
+    return CIVIC_DRUG_ALIASES.get(lower)
 
 
-def medication_to_civic_drugs(description: str) -> set[str]:
+def medication_to_civic_drugs(description: str, code: str = "") -> set[str]:
+    """Prefer a known RxNorm product. Older exports may only have a description."""
+    product = HER2_DRUG_RXNORM_CODES.get(code.strip())
+    if product:
+        return {product}
+
     lower = description.strip().lower()
+    for product, pattern in TRASTUZUMAB_CONJUGATES.items():
+        if pattern.search(lower):
+            return {product}
     return {canonical for token, canonical in CIVIC_DRUG_ALIASES.items() if token in lower}
 
 
@@ -485,8 +515,9 @@ def load_patient_civic_medications(
                 continue
 
             start = row["START"].strip()
-            description = row["DESCRIPTION"].strip()
-            for civic_drug in medication_to_civic_drugs(description):
+            description = row.get("DESCRIPTION") or ""
+            code = row.get("CODE") or ""
+            for civic_drug in medication_to_civic_drugs(description, code):
                 patient_medications[patient_id].append((start, civic_drug))
 
     for patient_id in patient_medications:

@@ -518,26 +518,6 @@
           "transition": "HER2_PTEN_Worsening_V2"
         },
         {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "breast_cancer_HER2",
-                "operator": "==",
-                "value": "HER2-positive"
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "tumor_response_sequencing_phase",
-                "operator": "==",
-                "value": "final"
-              }
-            ]
-          },
-          "transition": "CDK46_Response_Gate"
-        },
-        {
           "transition": "CDK46_Response_Gate"
         }
       ]

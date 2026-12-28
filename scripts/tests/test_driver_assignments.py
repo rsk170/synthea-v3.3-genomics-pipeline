@@ -43,10 +43,10 @@ class DriverAssignmentTest(unittest.TestCase):
 
     def test_every_driver_gets_a_variant_and_reported_ones_keep_theirs(self):
         result = self.assign(['TP53', 'ERBB2'], {('p', 'TP53'): (variant('chosen'), 'civic'),
-                                                 ('p', 'HER2'): (variant('her2'), 'driver')},
-                             [('TP53;HER2', [97, 95]), ('PIK3CA', [3, 4.99])])
+                                                 ('p', 'ERBB2'): (variant('erbb2'), 'driver')},
+                             [('TP53;ERBB2', [97, 95]), ('PIK3CA', [3, 4.99])])
         self.assertEqual({g: (r['genomic_change'], r['clinical_status']) for g, r in result.items()},
-                         {'TP53': ('chosen', 'reported'), 'ERBB2': ('her2', 'reported'),
+                         {'TP53': ('chosen', 'reported'), 'ERBB2': ('erbb2', 'reported'),
                           'PIK3CA': ('PIK3CA_library', 'below_reporting_threshold')})
         self.assertEqual(result['PIK3CA']['max_clone_prevalence_pct'], '4.99')
 

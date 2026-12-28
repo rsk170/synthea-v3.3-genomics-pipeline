@@ -48,7 +48,6 @@ VARIANT_CLASS_CODE = "83005-9"
 GENE_FOUND_SUFFIX = " mutation found"
 GENOMIC_CHANGE_SUFFIX = " mutation found - genomic DNA change (gHGVS)"
 VARIANT_CLASS_SUFFIX = " mutation found - variant classification"
-GENE_ALIASES = {"HER2": "ERBB2"}
 
 ASSIGNED_PATIENT_ID = "assigned_patient_id"
 MUTATION_ORIGIN = "mutation_origin"
@@ -158,10 +157,6 @@ def newest_pruned_observations_csv(repo_root: Path) -> Path:
     return candidates[0]
 
 
-def canonical_gene_name(gene: str) -> str:
-    return GENE_ALIASES.get(gene, gene)
-
-
 def extract_gene_from_description(description: str, suffix: str) -> str | None:
     if description.endswith(suffix):
         return description[: -len(suffix)].strip()
@@ -220,9 +215,7 @@ def load_variant_index(
         maf_fieldnames = derive_maf_fieldnames(fieldnames)
         for row in reader:
             check_hg38(row, path)
-            gene = canonical_gene_name(
-                row.get("helper_gene", "").strip() or row.get("Hugo_Symbol", "").strip()
-            )
+            gene = row.get("helper_gene", "").strip() or row.get("Hugo_Symbol", "").strip()
             genomic_change = row.get(HGVS, "").strip()
             variant_class = row.get("Variant_Classification", "").strip()
             if not gene or not genomic_change or not variant_class:
@@ -275,19 +268,14 @@ def load_pruned_driver_variants(
             if not gene:
                 continue
 
-            canonical_gene = canonical_gene_name(gene)
             record = variant_state[patient_id].setdefault(
-                canonical_gene,
+                gene,
                 {
-                    "event_gene_name": gene,
                     "genomic_changes": Counter(),
                     "variant_classifications": Counter(),
                 },
             )
-            if code == GENE_CODE:
-                if not record["event_gene_name"]:
-                    record["event_gene_name"] = gene
-            elif code == GENOMIC_CHANGE_CODE and row["VALUE"].strip():
+            if code == GENOMIC_CHANGE_CODE and row["VALUE"].strip():
                 record["genomic_changes"][row["VALUE"].strip()] += 1
             elif code == VARIANT_CLASS_CODE and row["VALUE"].strip():
                 record["variant_classifications"][row["VALUE"].strip()] += 1
@@ -299,7 +287,7 @@ def load_pruned_driver_variants(
             variant_classes: Counter = record["variant_classifications"]  # type: ignore[assignment]
             variants_by_patient[patient_id][gene] = {
                 "gene": gene,
-                "event_gene_name": str(record["event_gene_name"] or gene),
+                "event_gene_name": gene,
                 "genomic_change": genomic_changes.most_common(1)[0][0] if genomic_changes else "",
                 "variant_classification": variant_classes.most_common(1)[0][0]
                 if variant_classes
@@ -318,7 +306,7 @@ def add_unreported_drivers(
     added = 0
     with path.open(newline="", encoding="utf-8") as handle:
         for row in csv.DictReader(handle):
-            gene = canonical_gene_name(row["gene"].strip())
+            gene = row["gene"].strip()
             patient_variants = variants_by_patient.setdefault(row["patient_id"].strip(), {})
             observed = patient_variants.get(gene)
             if observed is not None:
@@ -411,7 +399,7 @@ def choose_variant_row(
     variant_classification: str,
     indexes: list[dict[tuple[str, str, str], list[dict[str, str]]]],
 ) -> dict[str, str] | None:
-    key = (canonical_gene_name(gene), genomic_change, variant_classification)
+    key = (gene, genomic_change, variant_classification)
     for index in indexes:
         matches = index.get(key)
         if matches:

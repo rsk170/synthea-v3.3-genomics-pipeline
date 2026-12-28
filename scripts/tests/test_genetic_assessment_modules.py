@@ -42,6 +42,7 @@ class GeneticAssessmentSourceTest(unittest.TestCase):
         module = MODULES / 'breast_cancer/tumor_response_sequencing.json'
         states = json.loads(module.read_text(encoding='utf-8'))['states']
         gate = states['HER2_Response_Gate']['conditional_transition']
+        self.assertEqual(gate[2:], [{'transition': 'CDK46_Response_Gate'}])
         # Follow each treated path with all relevant genes present.
         for survival, expected in [('yes', {'ERBB3': 'decreasing', 'PIK3CA': 'decreasing',
                                             'FCGR2A': 'decreasing'}),

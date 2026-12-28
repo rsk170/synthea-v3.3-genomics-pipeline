@@ -60,7 +60,6 @@ DEFAULT_CIVIC_DRIVER_VARIANTS_NAME = "civic_breast_cancer_driver_variants_hg38.c
 DEFAULT_DRIVER_VARIANTS_NAME = "breast_cancer_driver_variants_hg38.csv"
 DEFAULT_NON_DISRUPTIVE_VARIANTS_NAME = "breast_cancer_non_disruptive_variants_hg38.csv"
 DEFAULT_MEDICATIONS_NAME = "medications.csv"
-GENE_ALIASES = {"HER2": "ERBB2"}
 CIVIC_TREND_TO_TYPE = {"decreasing": "sensitivity", "increasing": "resistance"}
 CIVIC_DRUG_ALIASES = {
     "doxorubicin": "Doxorubicin",
@@ -213,10 +212,6 @@ def newest_clone_proportions_csv(repo_root: Path) -> Path:
     if not candidates:
         raise FileNotFoundError(f"No {DEFAULT_PROPORTIONS_NAME} found under output_runs/*/csv/")
     return candidates[0]
-
-
-def canonical_gene_name(gene: str) -> str:
-    return GENE_ALIASES.get(gene, gene)
 
 
 def is_genomic_source_row(row: dict[str, str]) -> bool:
@@ -465,8 +460,7 @@ def load_latest_gene_trends(
             date = row["DATE"].strip()
             encounter = row["ENCOUNTER"].strip()
             trend = row["VALUE"].strip().lower()
-            canonical_gene = canonical_gene_name(gene)
-            key = (patient_id, canonical_gene)
+            key = (patient_id, gene)
             marker = (date, encounter)
             existing = latest_trends.get(key)
             if existing is None or marker >= (existing[0], existing[1]):
@@ -520,8 +514,7 @@ def choose_civic_patient_gene_variant(
     latest_gene_trends: dict[tuple[str, str], tuple[str, str]],
     patient_medications: dict[str, list[tuple[str, str]]],
 ) -> tuple[dict[str, str], str]:
-    canonical_gene = canonical_gene_name(gene)
-    latest = latest_gene_trends.get((patient_id, canonical_gene))
+    latest = latest_gene_trends.get((patient_id, gene))
     if latest is None:
         return {}, "missing_trend"
 
@@ -536,7 +529,7 @@ def choose_civic_patient_gene_variant(
 
     pool = [
         row
-        for row in civic_variants.get(canonical_gene, [])
+        for row in civic_variants.get(gene, [])
         if row.get("type", "").strip().lower() == civic_type
         and normalize_civic_drug_name(row.get("drug_name", "")) in medications
     ]
@@ -565,16 +558,15 @@ def choose_patient_gene_variant(
     if civic_variant:
         return civic_variant, "civic"
 
-    canonical_gene = canonical_gene_name(gene)
-    pool = driver_variants.get(canonical_gene)
+    pool = driver_variants.get(gene)
     source = "driver"
     if not pool:
-        pool = non_disruptive_variants.get(canonical_gene)
+        pool = non_disruptive_variants.get(gene)
         source = "non_disruptive"
     if not pool:
-        raise ValueError(f"The driver variant files contain no variant for {canonical_gene}")
+        raise ValueError(f"The driver variant files contain no variant for {gene}")
 
-    seed_input = f"{patient_id}|{canonical_gene}".encode("utf-8")
+    seed_input = f"{patient_id}|{gene}".encode("utf-8")
     seed = int(hashlib.sha256(seed_input).hexdigest(), 16)
     rng = random.Random(seed)
     return choose_by_frequency(pool, rng), source
@@ -614,7 +606,7 @@ def build_variant_observation_group(
     vaf_pct: float | None,
     clonal_role: str,
 ) -> list[dict[str, str]]:
-    output_gene = variant_row.get("Hugo_Symbol", "").strip() or canonical_gene_name(gene)
+    output_gene = variant_row.get("Hugo_Symbol", "").strip() or gene
     genome_change = variant_row[HGVS].strip()
     variant_classification = variant_row.get("Variant_Classification", "").strip()
     block_label = f"{output_gene} mutation found"
@@ -832,7 +824,7 @@ def assign_clone_drivers(
     chosen for their observations, and choosing the others last leaves those unchanged.
     """
     reported = {
-        (row["PATIENT"].strip(), canonical_gene_name(row["VALUE"].strip()))
+        (row["PATIENT"].strip(), row["VALUE"].strip())
         for row in observation_rows
         if row["CODE"].strip() == GENE_CODE
         and row["DESCRIPTION"].strip().endswith(" mutation found")
@@ -847,13 +839,8 @@ def assign_clone_drivers(
                 if row[f"{label}_date"].strip() and row[f"{label}_vaf_pct"].strip()
             ]
             highest = max(prevalences, default=0.0)
-            for gene in (item.strip() for item in row["genes"].split(";")):
-                if not gene:
-                    continue
-                canonical_gene = canonical_gene_name(gene)
-                choice = patient_variant_cache.get(
-                    (patient_id, gene)
-                ) or patient_variant_cache.get((patient_id, canonical_gene))
+            for gene in parse_clone_genes(row["genes"]):
+                choice = patient_variant_cache.get((patient_id, gene))
                 if choice is None:
                     choice = choose_patient_gene_variant(
                         patient_id,
@@ -865,7 +852,7 @@ def assign_clone_drivers(
                         non_disruptive_variants,
                     )
                 variant_row, variant_source = choice
-                if (patient_id, canonical_gene) in reported:
+                if (patient_id, gene) in reported:
                     status = REPORTED
                 elif highest < threshold:
                     status = BELOW_THRESHOLD
@@ -875,7 +862,7 @@ def assign_clone_drivers(
                     {
                         "patient_id": patient_id,
                         "clone_id": row["clone_id"].strip(),
-                        "gene": canonical_gene,
+                        "gene": gene,
                         "genomic_change": variant_row[HGVS].strip(),
                         "variant_classification": variant_row.get(
                             "Variant_Classification", ""

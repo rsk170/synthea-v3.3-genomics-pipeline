@@ -73,7 +73,7 @@ SENSITIVE_POOLS = {
     ],
     "her2": [
         ["ERBB3", "PIK3CA"],
-        ["ERBB3", "PIK3CA", "FCGR2A"],
+        ["ERBB3", "PIK3CA", "FCGR2A", "ERBB2"],
     ],
     "cdk46": [
         ["PIK3CA", "ESR1"],
@@ -81,10 +81,13 @@ SENSITIVE_POOLS = {
     ],
 }
 RESISTANCE_POOLS = {
-    "chemo": ["TP53", "CHEK2"],
-    "endocrine": ["ARID1A", "RUNX1", "CTCF", "TP53", "NF1", "ESR1"],
-    "her2": ["PTEN", "PIK3CA"],
-    "cdk46": ["RB1", "FAT1", "PTEN", "NF1"],
+    "chemo": [["TP53", "CHEK2"]],
+    "endocrine": [["ARID1A", "RUNX1", "CTCF", "TP53", "NF1", "ESR1"]],
+    "her2": [
+        ["PTEN", "PIK3CA"],
+        ["PTEN", "PIK3CA", "ERBB2"],
+    ],
+    "cdk46": [["RB1", "FAT1", "PTEN", "NF1"]],
 }
 NONINFORMATIVE_STATES = {"unknown", "missing"}
 FOUNDER_TIER_GENES = ["TP53", "PIK3CA", "GATA3", "CDH1", "PTEN"]
@@ -109,7 +112,7 @@ AMPLIFICATION_LIKE_GENES = {"YWHAZ", "MYC", "ZNF703", "MCL1", "CCND1"}
 RECEPTOR_MARKER_GENES = {"PGR"}
 TREATMENT_RELATED_GENES = set(
     gene
-    for pools in list(SENSITIVE_POOLS.values()) + [[pool] for pool in RESISTANCE_POOLS.values()]
+    for pools in (*SENSITIVE_POOLS.values(), *RESISTANCE_POOLS.values())
     for pool in pools
     for gene in pool
 )
@@ -301,50 +304,42 @@ def choose_gene_from_pool(
 
 
 def infer_random_driver_genes(patient_data: dict, trend_dates: list[str]) -> set[str]:
-    driver_genes = set(patient_data["baseline_driver_genes"])
-    if not driver_genes:
+    available_genes = set(patient_data["baseline_driver_genes"])
+    budget = treatment_budget(len(available_genes))
+    if not available_genes:
         return set()
-
-    budget = treatment_budget(len(driver_genes))
-    if budget <= 0:
-        return driver_genes
-
-    available_genes = set(driver_genes)
-    selected_treatment_genes: list[str] = []
     survival = infer_survival(patient_data)
     groups = eligible_groups(patient_data, survival)
-
+    eligible = [group for group in GROUP_ORDER if group in groups]
     if survival == "yes":
-        for pass_index in (0, 1):
-            for group in GROUP_ORDER:
-                if len(selected_treatment_genes) >= budget:
-                    break
-                if group not in groups:
-                    continue
-                pool = SENSITIVE_POOLS[group][pass_index]
-                if not pool:
-                    continue
-                gene = choose_gene_from_pool(
-                    pool, available_genes, patient_data["gene_trends"], trend_dates
-                )
-                if gene is None:
-                    continue
-                selected_treatment_genes.append(gene)
-                available_genes.remove(gene)
-            if len(selected_treatment_genes) >= budget:
-                break
+        draws = [SENSITIVE_POOLS[group][i] for i in (0, 1) for group in eligible]
     else:
-        for group in GROUP_ORDER:
-            if len(selected_treatment_genes) >= budget:
-                break
-            if group not in groups:
-                continue
-            pool = RESISTANCE_POOLS[group]
-            gene = choose_gene_from_pool(pool, available_genes, patient_data["gene_trends"], trend_dates)
-            if gene is None:
-                continue
-            selected_treatment_genes.append(gene)
+        draws = []
+        for index, group in enumerate(eligible):
+            pools = RESISTANCE_POOLS[group]
+            # Keep the existing first-draw inference. Only add the second
+            # HER2 draw if both slots fit after earlier resistance groups,
+            # which each use two slots in Synthea.
+            if group == "her2" and budget < 2 * (index + 1):
+                pools = pools[:1]
+            draws.extend(pools)
+
+    # ERBB2 can only come from the second HER2 draw. Reserve that slot even
+    # when follow-up is incomplete or a shared gene has a stronger trend.
+    erbb2_assigned = "ERBB2" in available_genes
+    if erbb2_assigned:
+        available_genes.remove("ERBB2")
+        budget -= 1
+
+    for pool in draws:
+        if budget <= 0:
+            break
+        if erbb2_assigned and "ERBB2" in pool:
+            continue
+        gene = choose_gene_from_pool(pool, available_genes, patient_data["gene_trends"], trend_dates)
+        if gene is not None:
             available_genes.remove(gene)
+            budget -= 1
 
     return available_genes
 
@@ -708,7 +703,9 @@ def build_clone_rows(
             continue
 
         if all_signatures_strictly_decreasing(gene_signatures):
-            random_driver_genes = set(genes)
+            # Every gene has an informative trend, so none needs the
+            # noninformative random-driver grouping below.
+            random_driver_genes = set()
             origin_genes = choose_all_decreasing_origin_gene(
                 patient_id, patient, set(genes)
             )

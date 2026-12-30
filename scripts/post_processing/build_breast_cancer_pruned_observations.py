@@ -907,6 +907,35 @@ def assign_clone_drivers(
     return assignments
 
 
+def erbb2_assignment_counts(
+    assignments: list[dict[str, str]],
+    civic_variants: dict[str, list[dict[str, str]]],
+    latest_gene_trends: dict[tuple[str, str], tuple[str, str]],
+    patient_medications: dict[str, list[tuple[str, str]]],
+) -> Counter[str]:
+    """Audit the existing choices, including drivers below the reporting threshold."""
+    sensitive = {
+        row[HGVS].strip()
+        for row in civic_variants.get("ERBB2", [])
+        if row.get("type", "").strip().lower() == "sensitivity"
+        and normalize_civic_drug_name(row.get("drug_name", "")) == "Neratinib"
+    }
+    counts = Counter()
+    for row in assignments:
+        if row["gene"] != "ERBB2":
+            continue
+        patient = row["patient_id"]
+        counts[row["variant_source"]] += 1
+        date, trend = latest_gene_trends.get((patient, "ERBB2"), (None, None))
+        if trend != "increasing" or row["variant_source"] != "driver":
+            continue
+        if "Neratinib" in civic_medications_for_patient(patient, date, patient_medications):
+            counts["increasing_neratinib"] += 1
+            if row["genomic_change"] in sensitive:
+                counts["sensitivity_overlap"] += 1
+    return counts
+
+
 def write_rows(output_path: Path, fieldnames: list[str], rows: list[dict[str, str]]) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", newline="", encoding="utf-8") as handle:
@@ -1014,6 +1043,14 @@ def main() -> int:
         f"Clone drivers: {len(assignments)}; reported: {status_counts[REPORTED]}; "
         f"never reported, below threshold: {status_counts[BELOW_THRESHOLD]}; "
         f"never reported, above threshold: {status_counts[NOT_OBSERVED]}"
+    )
+    erbb2 = erbb2_assignment_counts(
+        assignments, civic_variants, latest_gene_trends, patient_medications
+    )
+    print(f"ERBB2 assignments: {erbb2['civic']} CIViC, {erbb2['driver']} general driver")
+    print(
+        "Increasing ERBB2 fallbacks with neratinib that match a sensitivity entry: "
+        f"{erbb2['sensitivity_overlap']} of {erbb2['increasing_neratinib']}"
     )
     print(f"Threshold: {args.threshold:.2f}%")
     print(

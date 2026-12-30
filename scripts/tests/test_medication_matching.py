@@ -12,6 +12,69 @@ import build_breast_cancer_pruned_observations as observations
 
 
 class MedicationMatchingTest(unittest.TestCase):
+    def test_erbb2_uses_existing_drug_evidence_and_unfiltered_fallback(self):
+        resources = ROOT / 'scripts/post_processing/resources'
+        civic = observations.load_variant_rows(resources / 'civic_breast_cancer_driver_variants_hg38.csv')
+        drivers = observations.load_variant_rows(resources / 'breast_cancer_driver_variants_hg38.csv')
+        for row in civic['ERBB2'] + drivers['ERBB2']:
+            row[observations.TUMOUR_COUNT] = 1
+        expected = {
+            'Trastuzumab': set(),
+            'Ado-trastuzumab emtansine': set(),
+            'Lapatinib': {'ERBB2 R678Q'},
+            'Neratinib': {'ERBB2 R678Q', 'ERBB2 V842I', 'ERBB2 D769Y', 'ERBB2 L869R'},
+        }
+        for drug, candidates in expected.items():
+            for trend in ('decreasing', 'increasing', 'stable', 'unknown', None):
+                with self.subTest(drug=drug, trend=trend):
+                    trends = {('p', 'ERBB2'): ('d2', trend)} if trend else {}
+                    row, source = observations.choose_patient_gene_variant(
+                        'p', 'ERBB2', civic, trends, {'p': [('d1', drug)]}, drivers, {})
+                    if trend == 'decreasing' and candidates:
+                        self.assertEqual(source, 'civic')
+                        self.assertIn(row['civic_submitted_variant'], candidates)
+                    else:
+                        self.assertEqual(source, 'driver')
+                        self.assertIn(row, drivers['ERBB2'])
+
+        # A previous course is eligible, but a later start cannot supply evidence.
+        early = ('d1', 'Lapatinib')
+        late = ('d3', 'Neratinib')
+        for courses, expected_source in [([], 'driver'), ([late], 'driver'),
+                                         ([early, late], 'civic')]:
+            with self.subTest(courses=courses):
+                row, source = observations.choose_patient_gene_variant(
+                    'p', 'ERBB2', civic, {('p', 'ERBB2'): ('d2', 'decreasing')},
+                    {'p': courses}, drivers, {})
+                self.assertEqual(source, expected_source)
+                if source == 'civic':
+                    self.assertEqual(row['drug_name'], 'Lapatinib')
+                    self.assertEqual(row['civic_submitted_variant'], 'ERBB2 R678Q')
+
+        # All three fallback alleles remain possible, including the two listed
+        # as neratinib-sensitive. Reporting the overlap must not filter them.
+        patients = [f'p{i}' for i in range(50)]
+        meds = {p: [('d1', 'Neratinib')] for p in patients}
+        trends = {(p, 'ERBB2'): ('d2', 'increasing') for p in patients}
+        assignments = []
+        for p in patients:
+            row, source = observations.choose_patient_gene_variant(
+                p, 'ERBB2', civic, trends, meds, drivers, {})
+            assignments.append(dict(patient_id=p, gene='ERBB2', variant_source=source,
+                                    genomic_change=row[observations.HGVS]))
+        changes = {r['genomic_change'] for r in assignments}
+        self.assertEqual(changes, {r[observations.HGVS] for r in drivers['ERBB2']})
+        counts = observations.erbb2_assignment_counts(assignments, civic, trends, meds)
+        self.assertEqual(counts['increasing_neratinib'], len(patients))
+        sensitive = {r[observations.HGVS] for r in civic['ERBB2'] if r['drug_name'] == 'Neratinib'}
+        self.assertEqual(len(changes & sensitive), 2)
+        self.assertEqual(counts['sensitivity_overlap'],
+                         sum(r['genomic_change'] in sensitive for r in assignments))
+        later = {p: [('d3', 'Neratinib')] for p in patients}
+        counts = observations.erbb2_assignment_counts(assignments, civic, trends, later)
+        self.assertEqual(counts['increasing_neratinib'], 0)
+        self.assertEqual(counts['sensitivity_overlap'], 0)
+
     def test_synthea_her2_products_by_code_and_description(self):
         module = ROOT / 'src/main/resources/modules/breast_cancer/hormonetherapy_breast.json'
         states = json.loads(module.read_text(encoding='utf-8'))['states']

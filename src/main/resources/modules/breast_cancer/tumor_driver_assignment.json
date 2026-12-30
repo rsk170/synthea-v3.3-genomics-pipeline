@@ -1988,15 +1988,19 @@
       "distributed_transition": [
         {
           "transition": "Check_PIK3CA_HER2_2",
-          "distribution": 0.3333334
+          "distribution": 0.25
         },
         {
           "transition": "Check_ERBB3_HER2_2",
-          "distribution": 0.3333333
+          "distribution": 0.25
         },
         {
           "transition": "Check_FCGR2A_HER2_2",
-          "distribution": 0.3333333
+          "distribution": 0.25
+        },
+        {
+          "transition": "Check_ERBB2_HER2_2",
+          "distribution": 0.25
         }
       ]
     },
@@ -6415,16 +6419,78 @@
       },
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
+    "Check_ERBB2_HER2_2": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "has_gene_ERBB2",
+            "operator": "==",
+            "value": true
+          },
+          "transition": "HER2_Draw_2"
+        },
+        {
+          "transition": "Set_ERBB2_HER2"
+        }
+      ]
+    },
+    "Check_ERBB2_HER2_RES2": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "has_gene_ERBB2",
+            "operator": "==",
+            "value": true
+          },
+          "transition": "HER2_Resistance_Draw_2"
+        },
+        {
+          "transition": "Set_ERBB2_HER2"
+        }
+      ]
+    },
+    "Set_ERBB2_HER2": {
+      "type": "SetAttribute",
+      "attribute": "has_gene_ERBB2",
+      "value": true,
+      "direct_transition": "Record_ERBB2_HER2"
+    },
+    "Record_ERBB2_HER2": {
+      "type": "Observation",
+      "category": "laboratory",
+      "unit": "",
+      "codes": [
+        {
+          "system": "LOINC",
+          "code": "69548-6",
+          "display": "Genetic variant assessment"
+        }
+      ],
+      "value_code": {
+        "system": "SNOMED-CT",
+        "code": "10828004",
+        "display": "ERBB2 mutation positive"
+      },
+      "direct_transition": "Increment_Treatment_Driver_Count"
+    },
     "HER2_Resistance_Draw_2": {
       "type": "Simple",
       "distributed_transition": [
         {
           "transition": "Check_PTEN_HER2_RES2",
-          "distribution": 0.5
+          "distribution": 0.3333334
         },
         {
           "transition": "Check_PIK3CA_HER2_RES2",
-          "distribution": 0.5
+          "distribution": 0.3333333
+        },
+        {
+          "transition": "Check_ERBB2_HER2_RES2",
+          "distribution": 0.3333333
         }
       ]
     },

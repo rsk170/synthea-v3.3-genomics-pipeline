@@ -52,6 +52,11 @@
           "display": "Tumor genomic profile (procedure)"
         }
       ],
+      "direct_transition": "Clear_Trend_ERBB2"
+    },
+    "Clear_Trend_ERBB2": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_ERBB2",
       "direct_transition": "Chemo_Response_Gate"
     },
     "Chemo_Response_Gate": {
@@ -4671,11 +4676,45 @@
         {
           "condition": {
             "condition_type": "Attribute",
+            "attribute": "clone_trend_ERBB2",
+            "operator": "is not nil"
+          },
+          "transition": "Stable_FOXQ1"
+        },
+        {
+          "condition": {
+            "condition_type": "And",
+            "conditions": [
+              {
+                "condition_type": "Attribute",
+                "attribute": "has_gene_ERBB2",
+                "operator": "==",
+                "value": true
+              },
+              {
+                "condition_type": "Attribute",
+                "attribute": "tumor_response_sequencing_phase",
+                "operator": "==",
+                "value": "post_chemo"
+              },
+              {
+                "condition_type": "Attribute",
+                "attribute": "breast_cancer_HER2",
+                "operator": "==",
+                "value": "HER2-positive"
+              }
+            ]
+          },
+          "transition": "Set_Trend_ERBB2_Stable"
+        },
+        {
+          "condition": {
+            "condition_type": "Attribute",
             "attribute": "has_gene_ERBB2",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_ERBB2_Stable"
+          "transition": "Set_Trend_ERBB2_Unknown"
         },
         {
           "transition": "Stable_FOXQ1"
@@ -4683,6 +4722,12 @@
       ]
     },
     "Set_Trend_ERBB2_Stable": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_ERBB2",
+      "value": "stable",
+      "direct_transition": "Stable_FOXQ1"
+    },
+    "Set_Trend_ERBB2_Unknown": {
       "type": "SetAttribute",
       "attribute": "clone_trend_ERBB2",
       "value": "unknown",
@@ -7733,13 +7778,36 @@
           "transition": "Set_Trend_FCGR2A_Decreasing_HER2_V2"
         },
         {
-          "transition": "CDK46_Response_Gate"
+          "transition": "HER2_ERBB2_Improving_V2"
         }
       ]
     },
     "Set_Trend_FCGR2A_Decreasing_HER2_V2": {
       "type": "SetAttribute",
       "attribute": "clone_trend_FCGR2A",
+      "value": "decreasing",
+      "direct_transition": "HER2_ERBB2_Improving_V2"
+    },
+    "HER2_ERBB2_Improving_V2": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "has_gene_ERBB2",
+            "operator": "==",
+            "value": true
+          },
+          "transition": "Set_Trend_ERBB2_Decreasing_HER2_V2"
+        },
+        {
+          "transition": "CDK46_Response_Gate"
+        }
+      ]
+    },
+    "Set_Trend_ERBB2_Decreasing_HER2_V2": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_ERBB2",
       "value": "decreasing",
       "direct_transition": "CDK46_Response_Gate"
     },
@@ -7779,13 +7847,36 @@
           "transition": "Set_Trend_PIK3CA_Increasing_HER2_V2"
         },
         {
-          "transition": "CDK46_Response_Gate"
+          "transition": "HER2_ERBB2_Worsening_V2"
         }
       ]
     },
     "Set_Trend_PIK3CA_Increasing_HER2_V2": {
       "type": "SetAttribute",
       "attribute": "clone_trend_PIK3CA",
+      "value": "increasing",
+      "direct_transition": "HER2_ERBB2_Worsening_V2"
+    },
+    "HER2_ERBB2_Worsening_V2": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "has_gene_ERBB2",
+            "operator": "==",
+            "value": true
+          },
+          "transition": "Set_Trend_ERBB2_Increasing_HER2_V2"
+        },
+        {
+          "transition": "CDK46_Response_Gate"
+        }
+      ]
+    },
+    "Set_Trend_ERBB2_Increasing_HER2_V2": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_ERBB2",
       "value": "increasing",
       "direct_transition": "CDK46_Response_Gate"
     },

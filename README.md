@@ -19,7 +19,7 @@ For upstream Synthea documentation, see the
 | Custom module extensions | `src/main/resources/modules/breast_cancer/tumor_driver_assignment.json` and `src/main/resources/modules/breast_cancer/tumor_response_sequencing.json` were added. The other breast cancer modules in that directory were already present in the original Synthea codebase. |
 | Genomics post-processing | Scripts under `scripts/post_processing/` reconstruct breast cancer clone groups, assign clone proportions across sequencing timepoints, prune genomic observations by clone-level VAF, assign passenger mutations, and generate complete per-patient, per-clone MAF files. All variants are reported on `hg38`. |
 | Curated variant resources | CIViC-linked driver variants, generic driver variants, and non-disruptive variants are included. The public PCAWG/ICGC breast cancer variants used for passenger assignment are also included. The PCAWG driver table (Table S3) must be added separately, as documented below. |
-| Custom outputs | The workflow produces files such as `breast_cancer_clone_groups.csv`, `breast_cancer_clone_proportions.csv`, `observations_pruned_by_clone_vaf.csv`, `breast_cancer_assigned_passenger_mutations.tsv`, and per-clone MAF files under `maf_files/`. |
+| Custom outputs | The workflow produces files such as `breast_cancer_clone_groups.csv`, `breast_cancer_clone_proportions.csv`, `enhanced_observations.csv`, `breast_cancer_assigned_passenger_mutations.tsv`, and per-clone MAF files under `maf_files/`. |
 
 ## 🧰 Upstream Synthea Features
 
@@ -82,7 +82,7 @@ If you wish to generate read-level FASTQ files, corresponding to the data genera
 Project-specific scripts are grouped by purpose:
 
 - `scripts/post_processing/`: core breast cancer genomics post-processing
-  scripts used to produce clone groups, clone proportions, pruned observations,
+  scripts used to produce clone groups, clone proportions, enhanced observations,
   passenger assignments, and clone-level MAF files, and the script that made the
   included `hg38` variant files. Tracked static inputs are
   stored in `scripts/post_processing/resources/`. One PCAWG/ICGC
@@ -157,7 +157,7 @@ top of the standard Synthea CSV export. Its clinical records and tumour mutation
 describe the same variants, and all of them use `hg38` coordinates. The final outputs
 of this workflow are:
 
-- `observations_pruned_by_clone_vaf.csv`: the clinical observations, including the variants
+- `enhanced_observations.csv`: the clinical observations, including the variants
 - `breast_cancer_assigned_passenger_mutations.tsv`
 - per-patient, per-clone MAF files under `maf_files/`
 
@@ -206,6 +206,7 @@ First generate the breast cancer cohort with Synthea so that at minimum the run
 contains:
 
 - `observations.csv`
+- `breast_cancer_gene_selection.csv`
 - `medications.csv`
 - `patients.csv`
 
@@ -258,27 +259,30 @@ Output:
 
 - `output_runs/output_bc_run1/csv/breast_cancer_clone_proportions.csv`
 
-### 4. Create the pruned variant-oriented observations file
+### 4. Generate enhanced clinical observations
 
-This step rewrites genomic rows in `observations.csv` into standardized
-variant-oriented observation groups. It keeps only driver genes whose estimated
-clonal prevalence remains above the configured threshold at each sequencing
-event, and assigns exact variants from the CIViC or generic driver variant libraries.
+This step creates `enhanced_observations.csv` from `observations.csv`. It preserves
+non-genomic observations and groups genomic observations by variant, including
+the assigned variant and its estimated clonal prevalence at each sequencing event.
+
+At each event, the file omits driver genes whose clone proportion falls below
+the reporting threshold (default 5%). A clone at exactly 5% meets the default
+threshold. Set `--threshold` to change the cutoff.
 
 ```bash
-python3 scripts/post_processing/build_breast_cancer_pruned_observations.py \
+python3 scripts/post_processing/build_breast_cancer_enhanced_observations.py \
   --clone-proportions output_runs/output_bc_run1/csv/breast_cancer_clone_proportions.csv \
   --observations output_runs/output_bc_run1/csv/observations.csv \
   --medications output_runs/output_bc_run1/csv/medications.csv \
   --civic-driver-variants scripts/post_processing/resources/civic_breast_cancer_driver_variants_hg38.csv \
   --driver-variants scripts/post_processing/resources/breast_cancer_driver_variants_hg38.csv \
   --non-disruptive-variants scripts/post_processing/resources/breast_cancer_non_disruptive_variants_hg38.csv \
-  --output output_runs/output_bc_run1/csv/observations_pruned_by_clone_vaf.csv
+  --output output_runs/output_bc_run1/csv/enhanced_observations.csv
 ```
 
 Outputs:
 
-- `output_runs/output_bc_run1/csv/observations_pruned_by_clone_vaf.csv`
+- `output_runs/output_bc_run1/csv/enhanced_observations.csv`
 - `output_runs/output_bc_run1/csv/breast_cancer_driver_assignments.csv`
 
 Each variant is reported in the `Genomic DNA change (gHGVS)` row (code `81290-9`) as an
@@ -291,7 +295,7 @@ columns, which are empty in all other rows:
 | `chromosome`, `position`, `reference_allele`, `alternate_allele` | The variant as written in a VCF file |
 | `sample_id` | The sequenced tumour sample, `patient_id:tumor:t0`, `t1` or `t2` |
 
-The threshold (default 5%) only controls clinical reporting. Every driver of every
+The threshold only controls clinical reporting. Every driver of every
 clone gets an exact variant, listed in `breast_cancer_driver_assignments.csv` with
 its clinical status. Drivers that never reach the threshold are absent from the
 observations but remain in the clone MAF files, like a tumour mutation that a
@@ -346,7 +350,7 @@ directory in the run root.
 
 ```bash
 python3 scripts/post_processing/build_breast_cancer_complete_maf_files.py \
-  --pruned-observations output_runs/output_bc_run1/csv/observations_pruned_by_clone_vaf.csv \
+  --enhanced-observations output_runs/output_bc_run1/csv/enhanced_observations.csv \
   --assigned-passengers output_runs/output_bc_run1/csv/breast_cancer_assigned_passenger_mutations.tsv \
   --clone-groups output_runs/output_bc_run1/csv/breast_cancer_clone_groups.csv \
   --clone-proportions output_runs/output_bc_run1/csv/breast_cancer_clone_proportions.csv
@@ -360,7 +364,7 @@ Outputs:
 Each clone-specific MAF contains:
 
 - every driver variant of that clone, taken from
-  `observations_pruned_by_clone_vaf.csv` or, for drivers that are never reported
+  `enhanced_observations.csv` or, for drivers that are never reported
   clinically, from `breast_cancer_driver_assignments.csv` in the same folder
 - a randomly split, non-overlapping subset of the patient's passenger mutation
   rows, so passenger mutations do not repeat across clone files
@@ -386,14 +390,14 @@ python3 scripts/post_processing/build_breast_cancer_clone_proportions.py \
   --clone-groups output_runs/output_bc_run1/csv/breast_cancer_clone_groups.csv \
   --output output_runs/output_bc_run1/csv/breast_cancer_clone_proportions.csv
 
-python3 scripts/post_processing/build_breast_cancer_pruned_observations.py \
+python3 scripts/post_processing/build_breast_cancer_enhanced_observations.py \
   --clone-proportions output_runs/output_bc_run1/csv/breast_cancer_clone_proportions.csv \
   --observations output_runs/output_bc_run1/csv/observations.csv \
   --medications output_runs/output_bc_run1/csv/medications.csv \
   --civic-driver-variants scripts/post_processing/resources/civic_breast_cancer_driver_variants_hg38.csv \
   --driver-variants scripts/post_processing/resources/breast_cancer_driver_variants_hg38.csv \
   --non-disruptive-variants scripts/post_processing/resources/breast_cancer_non_disruptive_variants_hg38.csv \
-  --output output_runs/output_bc_run1/csv/observations_pruned_by_clone_vaf.csv
+  --output output_runs/output_bc_run1/csv/enhanced_observations.csv
 
 python3 scripts/post_processing/build_breast_cancer_passenger_mutations.py \
   --maf scripts/post_processing/resources/icgc_breast_cancer_variants_hg38.maf.gz \
@@ -404,7 +408,7 @@ python3 scripts/post_processing/build_breast_cancer_passenger_mutations.py \
   --output output_runs/output_bc_run1/csv/breast_cancer_assigned_passenger_mutations.tsv
 
 python3 scripts/post_processing/build_breast_cancer_complete_maf_files.py \
-  --pruned-observations output_runs/output_bc_run1/csv/observations_pruned_by_clone_vaf.csv \
+  --enhanced-observations output_runs/output_bc_run1/csv/enhanced_observations.csv \
   --assigned-passengers output_runs/output_bc_run1/csv/breast_cancer_assigned_passenger_mutations.tsv \
   --clone-groups output_runs/output_bc_run1/csv/breast_cancer_clone_groups.csv \
   --clone-proportions output_runs/output_bc_run1/csv/breast_cancer_clone_proportions.csv

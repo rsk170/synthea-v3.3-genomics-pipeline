@@ -178,7 +178,7 @@ def check_run(run, fasta, chain):
         observed = bases.get(f"{chrom}:{start}-{end}")
         check("MAF reference allele matches hg38", regions[chrom, start, end] == {observed}, (chrom, start))
 
-    observations = read_table(folder / "observations_pruned_by_clone_vaf.csv")
+    observations = read_table(folder / "enhanced_observations.csv")
     if (folder / "observations.csv").is_file():
         raw = read_table(folder / "observations.csv")
         check("clinical HER2 tests preserved", her2_tests(raw) == her2_tests(observations))

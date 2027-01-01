@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/post_processing'))
-import build_breast_cancer_pruned_observations as observations
+import build_breast_cancer_enhanced_observations as observations
 
 
 class MedicationMatchingTest(unittest.TestCase):

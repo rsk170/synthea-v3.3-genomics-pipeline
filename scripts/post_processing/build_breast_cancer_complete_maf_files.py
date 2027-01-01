@@ -4,7 +4,7 @@
 Each output MAF combines:
 - driver variants for one reconstructed clone, using clone membership from
   breast_cancer_clone_groups.csv and exact variant annotations recovered from
-  observations_pruned_by_clone_vaf.csv
+  enhanced_observations.csv and breast_cancer_driver_assignments.csv
 - a non-overlapping subset of passenger variants assigned to that patient from
   breast_cancer_assigned_passenger_mutations.tsv
 
@@ -32,7 +32,7 @@ from convert_variants_to_hg38 import ASSEMBLY, HGVS
 from maf_identity import output_fields, synthetic_row
 
 
-DEFAULT_PRUNED_NAME = "observations_pruned_by_clone_vaf.csv"
+DEFAULT_ENHANCED_NAME = "enhanced_observations.csv"
 DEFAULT_DRIVER_ASSIGNMENTS_NAME = "breast_cancer_driver_assignments.csv"
 DEFAULT_ASSIGNED_PASSENGERS_NAME = "breast_cancer_assigned_passenger_mutations.tsv"
 DEFAULT_CLONE_GROUPS_NAME = "breast_cancer_clone_groups.csv"
@@ -66,16 +66,16 @@ def parse_args() -> argparse.Namespace:
         description=(
             "Create per-patient complete MAF files for each reconstructed clone by "
             "combining clone-specific driver variants from "
-            "observations_pruned_by_clone_vaf.csv with a non-overlapping split of "
+            f"{DEFAULT_ENHANCED_NAME} with a non-overlapping split of "
             "assigned passenger mutations."
         )
     )
     parser.add_argument(
-        "--pruned-observations",
+        "--enhanced-observations",
         type=Path,
         help=(
-            "Path to observations_pruned_by_clone_vaf.csv. Defaults to the newest "
-            "output_runs/*/csv/observations_pruned_by_clone_vaf.csv."
+            f"Path to {DEFAULT_ENHANCED_NAME}. Defaults to the newest "
+            f"output_runs/*/csv/{DEFAULT_ENHANCED_NAME}."
         ),
     )
     parser.add_argument(
@@ -83,7 +83,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help=(
             "Path to breast_cancer_driver_assignments.csv, which adds drivers below the "
-            "clinical reporting threshold. Defaults to that name next to the pruned "
+            "clinical reporting threshold. Defaults to that name next to the enhanced "
             "observations."
         ),
     )
@@ -92,7 +92,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help=(
             "Path to breast_cancer_assigned_passenger_mutations.tsv. Defaults to "
-            "the same directory as the pruned observations file."
+            "the same directory as the enhanced observations file."
         ),
     )
     parser.add_argument(
@@ -100,7 +100,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help=(
             "Path to breast_cancer_clone_groups.csv. Defaults to the same "
-            "directory as the pruned observations file."
+            "directory as the enhanced observations file."
         ),
     )
     parser.add_argument(
@@ -108,7 +108,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help=(
             "Path to breast_cancer_clone_proportions.csv. Defaults to the same "
-            "directory as the pruned observations file."
+            "directory as the enhanced observations file."
         ),
     )
     parser.add_argument(
@@ -146,14 +146,14 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def newest_pruned_observations_csv(repo_root: Path) -> Path:
+def newest_enhanced_observations_csv(repo_root: Path) -> Path:
     candidates = sorted(
-        repo_root.glob(f"output_runs/*/csv/{DEFAULT_PRUNED_NAME}"),
+        repo_root.glob(f"output_runs/*/csv/{DEFAULT_ENHANCED_NAME}"),
         key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
     if not candidates:
-        raise FileNotFoundError(f"No {DEFAULT_PRUNED_NAME} found under output_runs/*/csv/")
+        raise FileNotFoundError(f"No {DEFAULT_ENHANCED_NAME} found under output_runs/*/csv/")
     return candidates[0]
 
 
@@ -243,7 +243,7 @@ def load_assigned_passengers(
     return passengers_by_patient, maf_fieldnames
 
 
-def load_pruned_driver_variants(
+def load_enhanced_driver_variants(
     path: Path,
 ) -> dict[str, dict[str, dict[str, str]]]:
     variant_state: dict[str, dict[str, dict[str, object]]] = defaultdict(dict)
@@ -535,15 +535,15 @@ def main() -> None:
     repo_root = Path(__file__).resolve().parents[2]
     resource_dir = Path(__file__).resolve().parent / "resources"
 
-    pruned_path = args.pruned_observations or newest_pruned_observations_csv(repo_root)
-    assigned_passengers_path = args.assigned_passengers or pruned_path.with_name(
+    enhanced_path = args.enhanced_observations or newest_enhanced_observations_csv(repo_root)
+    assigned_passengers_path = args.assigned_passengers or enhanced_path.with_name(
         DEFAULT_ASSIGNED_PASSENGERS_NAME
     )
-    assignments_path = args.driver_assignments or pruned_path.with_name(
+    assignments_path = args.driver_assignments or enhanced_path.with_name(
         DEFAULT_DRIVER_ASSIGNMENTS_NAME
     )
-    clone_groups_path = args.clone_groups or pruned_path.with_name(DEFAULT_CLONE_GROUPS_NAME)
-    clone_proportions_path = args.clone_proportions or pruned_path.with_name(
+    clone_groups_path = args.clone_groups or enhanced_path.with_name(DEFAULT_CLONE_GROUPS_NAME)
+    clone_proportions_path = args.clone_proportions or enhanced_path.with_name(
         DEFAULT_CLONE_PROPORTIONS_NAME
     )
     driver_variants_path = args.driver_variants or (
@@ -555,10 +555,10 @@ def main() -> None:
     non_disruptive_variants_path = args.non_disruptive_variants or (
         resource_dir / DEFAULT_NON_DISRUPTIVE_VARIANTS_NAME
     )
-    output_dir = args.output_dir or pruned_path.parent.parent / "maf_files"
+    output_dir = args.output_dir or enhanced_path.parent.parent / "maf_files"
 
     for required_path in [
-        pruned_path,
+        enhanced_path,
         assignments_path,
         assigned_passengers_path,
         clone_groups_path,
@@ -578,13 +578,13 @@ def main() -> None:
     passengers_by_patient, passenger_maf_fieldnames = load_assigned_passengers(
         assigned_passengers_path
     )
-    pruned_variants_by_patient = load_pruned_driver_variants(pruned_path)
-    unreported_drivers = add_unreported_drivers(pruned_variants_by_patient, assignments_path)
+    enhanced_variants_by_patient = load_enhanced_driver_variants(enhanced_path)
+    unreported_drivers = add_unreported_drivers(enhanced_variants_by_patient, assignments_path)
     clones_by_patient = load_clone_groups(clone_groups_path)
     clone_proportion_metadata = load_clone_proportion_metadata(clone_proportions_path)
     clone_drivers = select_clone_drivers(
         clones_by_patient,
-        pruned_variants_by_patient,
+        enhanced_variants_by_patient,
         [driver_index, civic_index, non_disruptive_index],
     )
 
@@ -646,7 +646,7 @@ def main() -> None:
 
     write_patient_proportions(clone_proportions_path, output_dir)
 
-    print(f"Pruned observations: {pruned_path}")
+    print(f"Enhanced observations: {enhanced_path}")
     print(f"Clone groups: {clone_groups_path}")
     print(f"Clone proportions: {clone_proportions_path}")
     print(f"Assigned passengers: {assigned_passengers_path}")

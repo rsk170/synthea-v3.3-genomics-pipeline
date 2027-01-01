@@ -13,7 +13,7 @@ sys.path.insert(0, str(POST))
 sys.path.insert(0, str(SCRIPTS / "utilities"))
 import build_breast_cancer_clones as clones
 import build_breast_cancer_clone_proportions as shares
-import build_breast_cancer_pruned_observations as variants
+import build_breast_cancer_enhanced_observations as variants
 from breast_cancer_gene_selection import FILENAME, FIELDS, Selection, load_selections
 from check_breast_cancer_trends import audit
 

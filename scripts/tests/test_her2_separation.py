@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'post_processing'))
 import build_breast_cancer_clones as clones
-import build_breast_cancer_pruned_observations as observations
+import build_breast_cancer_enhanced_observations as observations
 from build_breast_cancer_complete_maf_files import load_clone_groups
 
 

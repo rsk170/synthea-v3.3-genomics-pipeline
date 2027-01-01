@@ -12,7 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "post_processing"))
 from build_breast_cancer_clones import load_patient_data, parse_clone_genes
 from build_breast_cancer_clone_proportions import stable_band
-from build_breast_cancer_pruned_observations import (
+from build_breast_cancer_enhanced_observations import (
     DEFAULT_ASSIGNMENTS_NAME, DEFAULT_OUTPUT_NAME, DEFAULT_PROPORTIONS_NAME,
     GENOMIC_CHANGE_CODE, VAF_CODE, load_clone_vaf_map, medication_agreement, validate_clone_inputs,
 )

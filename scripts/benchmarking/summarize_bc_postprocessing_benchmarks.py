@@ -14,7 +14,7 @@ from pathlib import Path
 STEP_LABELS = {
     "01_clone_groups": "Clone reconstruction",
     "02_clone_proportions": "Clone proportions",
-    "03_pruned_observations": "Pruned observations",
+    "03_enhanced_observations": "Enhanced observations",
     "04_passenger_mutations": "Passenger assignment",
     "05_complete_maf_files": "Complete MAF files",
 }
@@ -177,7 +177,7 @@ def summarize_steps(bench_root: Path) -> tuple[list[dict[str, str]], list[dict[s
                 "patients_csv_rows": run_status.get("patients_csv_rows", ""),
                 "clone_groups_rows": run_status.get("clone_groups_rows", ""),
                 "clone_proportions_rows": run_status.get("clone_proportions_rows", ""),
-                "pruned_observations_rows": run_status.get("pruned_observations_rows", ""),
+                "enhanced_observations_rows": run_status.get("enhanced_observations_rows", ""),
                 "assigned_passenger_rows": run_status.get("assigned_passenger_rows", ""),
                 "maf_files": run_status.get("maf_files", ""),
                 "passenger_pool_mb": bytes_to_mb(run_status.get("passenger_pool_bytes", "")),
@@ -307,7 +307,7 @@ def write_text(run_rows: list[dict[str, str]], step_rows: list[dict[str, str]], 
         "Methods: Downstream breast-cancer genomics post-processing was benchmarked "
         "after Synthea generation by copying the generated CSV files into a separate "
         "benchmark workspace and running the clone reconstruction, clone-proportion "
-        "assignment, pruned-observation generation, passenger-mutation assignment, "
+        "assignment, enhanced-observation generation, passenger-mutation assignment, "
         "and complete clone-level MAF generation steps sequentially. Each step was "
         "measured with GNU /usr/bin/time -v, and storage was measured after each "
         "step from the benchmark output directory. The original Synthea output was "

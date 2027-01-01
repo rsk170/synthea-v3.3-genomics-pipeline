@@ -13,7 +13,7 @@ from build_breast_cancer_complete_maf_files import (add_unreported_drivers, load
                                                     write_patient_proportions)
 from build_breast_cancer_passenger_mutations import (assign_source_samples, build_passenger_maf,
                                                      load_ordered_clone_patient_ids)
-from build_breast_cancer_pruned_observations import (add_sample_ids, add_tumour_counts, assign_clone_drivers,
+from build_breast_cancer_enhanced_observations import (add_sample_ids, add_tumour_counts, assign_clone_drivers,
                                                      build_variant_observation_group, choose_by_frequency,
                                                      choose_patient_gene_variant, load_variant_rows)
 

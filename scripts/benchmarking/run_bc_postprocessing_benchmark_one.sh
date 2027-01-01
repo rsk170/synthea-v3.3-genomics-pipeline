@@ -113,15 +113,15 @@ run_step "02_clone_proportions" \
     --clone-groups "$CSV_DIR/breast_cancer_clone_groups.csv" \
     --output "$CSV_DIR/breast_cancer_clone_proportions.csv"
 
-run_step "03_pruned_observations" \
-  python3 scripts/post_processing/build_breast_cancer_pruned_observations.py \
+run_step "03_enhanced_observations" \
+  python3 scripts/post_processing/build_breast_cancer_enhanced_observations.py \
     --clone-proportions "$CSV_DIR/breast_cancer_clone_proportions.csv" \
     --observations "$CSV_DIR/observations.csv" \
     --medications "$CSV_DIR/medications.csv" \
     --civic-driver-variants scripts/post_processing/resources/civic_breast_cancer_driver_variants_hg38.csv \
     --driver-variants scripts/post_processing/resources/breast_cancer_driver_variants_hg38.csv \
     --non-disruptive-variants scripts/post_processing/resources/breast_cancer_non_disruptive_variants_hg38.csv \
-    --output "$CSV_DIR/observations_pruned_by_clone_vaf.csv"
+    --output "$CSV_DIR/enhanced_observations.csv"
 
 run_step "04_passenger_mutations" \
   python3 scripts/post_processing/build_breast_cancer_passenger_mutations.py \
@@ -134,7 +134,7 @@ run_step "04_passenger_mutations" \
 
 run_step "05_complete_maf_files" \
   python3 scripts/post_processing/build_breast_cancer_complete_maf_files.py \
-    --pruned-observations "$CSV_DIR/observations_pruned_by_clone_vaf.csv" \
+    --enhanced-observations "$CSV_DIR/enhanced_observations.csv" \
     --assigned-passengers "$CSV_DIR/breast_cancer_assigned_passenger_mutations.tsv" \
     --clone-groups "$CSV_DIR/breast_cancer_clone_groups.csv" \
     --clone-proportions "$CSV_DIR/breast_cancer_clone_proportions.csv" \
@@ -157,7 +157,7 @@ count_rows() {
   echo "patients_csv_rows=$(count_rows "$CSV_DIR/patients.csv")"
   echo "clone_groups_rows=$(count_rows "$CSV_DIR/breast_cancer_clone_groups.csv")"
   echo "clone_proportions_rows=$(count_rows "$CSV_DIR/breast_cancer_clone_proportions.csv")"
-  echo "pruned_observations_rows=$(count_rows "$CSV_DIR/observations_pruned_by_clone_vaf.csv")"
+  echo "enhanced_observations_rows=$(count_rows "$CSV_DIR/enhanced_observations.csv")"
   echo "assigned_passenger_rows=$(count_rows "$CSV_DIR/breast_cancer_assigned_passenger_mutations.tsv")"
   if [[ -d "$WORK_RUN/maf_files" ]]; then
     echo "maf_files=$(find "$WORK_RUN/maf_files" -type f -name '*.maf' | wc -l)"

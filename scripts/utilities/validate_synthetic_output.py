@@ -173,14 +173,8 @@ def discover_files(input_dir: Path) -> dict[str, object]:
         "observations": choose_first(
             [p for p in csv_like if p.name.lower() == "observations.csv"], ("observations.csv",)
         ),
-        "variant_observations": choose_first(
-            csv_like,
-            (
-                "observations_pruned_by_clone_vaf",
-                "variant_observations",
-                "enhanced_observations",
-                "pruned_observations",
-            ),
+        "enhanced_observations": next(
+            (p for p in csv_like if p.name == "enhanced_observations.csv"), None
         ),
         "clone_groups": choose_first(csv_like, ("breast_cancer_clone_groups", "clone_groups")),
         "clone_proportions": choose_first(csv_like, ("breast_cancer_clone_proportions", "clone_proportions")),
@@ -399,7 +393,7 @@ def add_file_discovery_metrics(metrics: list[Metric], files: dict[str, object]) 
         "procedures": "procedures CSV",
         "medications": "medications CSV",
         "observations": "observations CSV",
-        "variant_observations": "variant-aware/pruned observations CSV",
+        "enhanced_observations": "enhanced observations CSV",
         "clone_groups": "clone group output",
         "clone_proportions": "clone proportion output",
         "assigned_passengers": "assigned passenger mutation TSV",
@@ -439,40 +433,40 @@ def clinical_genomic_checks(
     metrics: list[Metric],
     patients_df: pd.DataFrame | None,
     observations_df: pd.DataFrame | None,
-    variant_df: pd.DataFrame | None,
+    enhanced_df: pd.DataFrame | None,
     clone_df: pd.DataFrame | None,
     prop_df: pd.DataFrame | None,
     patient_ids: set[str],
     clone_genes: set[str],
     all_maf_genes: set[str],
 ) -> dict[str, object]:
-    variant_patient_ids: set[str] = set()
-    variant_gene_rows = pd.DataFrame()
+    enhanced_patient_ids: set[str] = set()
+    enhanced_gene_rows = pd.DataFrame()
 
-    if variant_df is None:
-        add_metric(metrics, "clinical_genomic_linkage", "variant-aware observation patient IDs", "NA", "no variant-aware observations file", "valid patient IDs", "No pruned/enhanced observations file was detected.")
+    if enhanced_df is None:
+        add_metric(metrics, "clinical_genomic_linkage", "enhanced observation patient IDs", "NA", "no enhanced observations file", "valid patient IDs", "No enhanced_observations.csv was detected.")
     else:
-        pcol = patient_column(variant_df)
+        pcol = patient_column(enhanced_df)
         if not pcol:
-            add_metric(metrics, "clinical_genomic_linkage", "variant-aware observation patient IDs", "WARNING", "missing patient column", "patient/person identifier column", "Could not detect a patient ID column.")
+            add_metric(metrics, "clinical_genomic_linkage", "enhanced observation patient IDs", "WARNING", "missing patient column", "patient/person identifier column", "Could not detect a patient ID column.")
         else:
-            variant_patient_ids = nonempty_set(variant_df[pcol])
+            enhanced_patient_ids = nonempty_set(enhanced_df[pcol])
             if patient_ids:
-                invalid = sorted(variant_patient_ids - patient_ids)
+                invalid = sorted(enhanced_patient_ids - patient_ids)
                 status = status_from_bool(not invalid)
-                add_metric(metrics, "clinical_genomic_linkage", "variant-aware observation patient IDs", status, f"{len(invalid)} invalid of {len(variant_patient_ids)} unique IDs", "0 invalid IDs", f"Invalid examples: {invalid[:5]}")
+                add_metric(metrics, "clinical_genomic_linkage", "enhanced observation patient IDs", status, f"{len(invalid)} invalid of {len(enhanced_patient_ids)} unique IDs", "0 invalid IDs", f"Invalid examples: {invalid[:5]}")
             else:
-                add_metric(metrics, "clinical_genomic_linkage", "variant-aware observation patient IDs", "NA", f"{len(variant_patient_ids)} IDs observed", "patients.csv available", "Patient ID universe unavailable.")
+                add_metric(metrics, "clinical_genomic_linkage", "enhanced observation patient IDs", "NA", f"{len(enhanced_patient_ids)} IDs observed", "patients.csv available", "Patient ID universe unavailable.")
 
-        variant_gene_rows = rows_with_keywords(variant_df)
-        if pcol and patient_ids and not variant_gene_rows.empty:
-            driver_ids = nonempty_set(variant_gene_rows[pcol])
+        enhanced_gene_rows = rows_with_keywords(enhanced_df)
+        if pcol and patient_ids and not enhanced_gene_rows.empty:
+            driver_ids = nonempty_set(enhanced_gene_rows[pcol])
             invalid = sorted(driver_ids - patient_ids)
-            add_metric(metrics, "clinical_genomic_linkage", "driver/genomic observation patient linkage", status_from_bool(not invalid), f"{len(invalid)} invalid of {len(driver_ids)} patients", "0 invalid IDs", f"Rows with genomic keywords: {len(variant_gene_rows)}")
-        elif variant_df is not None:
+            add_metric(metrics, "clinical_genomic_linkage", "driver/genomic observation patient linkage", status_from_bool(not invalid), f"{len(invalid)} invalid of {len(driver_ids)} patients", "0 invalid IDs", f"Rows with genomic keywords: {len(enhanced_gene_rows)}")
+        elif enhanced_df is not None:
             add_metric(metrics, "clinical_genomic_linkage", "driver/genomic observation patient linkage", "NA", "not enough structured rows/columns", "genomic rows linked to patient IDs", "The observations file did not expose structured driver rows beyond standard Synthea columns.")
 
-    observed_genes = extract_genes_from_dataframe(variant_df, clone_genes | all_maf_genes)
+    observed_genes = extract_genes_from_dataframe(enhanced_df, clone_genes | all_maf_genes)
     if observed_genes:
         missing_from_outputs = sorted(observed_genes - clone_genes - all_maf_genes)
         status = status_from_bool(not missing_from_outputs, fail_status="WARNING")
@@ -488,11 +482,11 @@ def clinical_genomic_checks(
         "alternate_allele": ("alternate_allele", "Tumor_Seq_Allele2", "alt"),
         "clone_id": ("clone_id", "clone"),
     }
-    if variant_df is None:
-        add_metric(metrics, "clinical_genomic_linkage", "exact variant fields in observations", "NA", "no variant-aware observations file", "gene/chromosome/position/ref/alt/clone columns", "Optional check skipped.")
+    if enhanced_df is None:
+        add_metric(metrics, "clinical_genomic_linkage", "exact variant fields in observations", "NA", "no enhanced observations file", "gene/chromosome/position/ref/alt/clone columns", "Optional check skipped.")
     else:
         present_cols = {
-            name: find_col(variant_df, candidates)
+            name: find_col(enhanced_df, candidates)
             for name, candidates in exact_field_candidates.items()
         }
         missing = [name for name, col in present_cols.items() if col is None]
@@ -500,7 +494,7 @@ def clinical_genomic_checks(
             add_metric(metrics, "clinical_genomic_linkage", "exact variant fields in observations", "NA", f"missing fields: {', '.join(missing)}", "explicit gene/chromosome/position/ref/alt/clone columns", "The detected observations file uses standard Synthea observation columns rather than structured variant columns.")
         else:
             columns = [col for col in present_cols.values() if col]
-            missing_rows = int(variant_df[columns].eq("").any(axis=1).sum())
+            missing_rows = int(enhanced_df[columns].eq("").any(axis=1).sum())
             add_metric(metrics, "clinical_genomic_linkage", "exact variant fields in observations", status_from_bool(missing_rows == 0), missing_rows, "0 rows with missing exact variant fields", f"Checked columns: {columns}")
 
     if observations_df is None or prop_df is None:
@@ -523,7 +517,7 @@ def clinical_genomic_checks(
                 add_metric(metrics, "clinical_genomic_linkage", "sequencing observation dates match clone proportion dates", "NA", "no comparable dates detected", "sequencing observation dates and clone proportion dates", "Standard observation rows may not expose sequencing timepoints directly.")
 
     return {
-        "variant_patient_ids": variant_patient_ids,
+        "enhanced_patient_ids": enhanced_patient_ids,
         "observed_genes": observed_genes,
     }
 
@@ -813,7 +807,7 @@ def proxy_checks(
     metrics: list[Metric],
     clone_genes_by_patient_clone: dict[tuple[str, str], set[str]],
     genes_by_patient_clone: dict[tuple[str, str], set[str]],
-    variant_patient_ids: set[str],
+    enhanced_patient_ids: set[str],
     medications_df: pd.DataFrame | None,
     observations_df: pd.DataFrame | None,
 ) -> None:
@@ -823,7 +817,7 @@ def proxy_checks(
         if not treatment_genes:
             continue
         maf_genes = genes_by_patient_clone.get((patient_id, clone_id), set())
-        if treatment_genes & maf_genes and (not variant_patient_ids or patient_id in variant_patient_ids):
+        if treatment_genes & maf_genes and (not enhanced_patient_ids or patient_id in enhanced_patient_ids):
             patients_with_proxy.add(patient_id)
     if clone_genes_by_patient_clone and genes_by_patient_clone:
         add_metric(metrics, "proxy_integrated_use_case", "patients with therapy-relevant driver, clone assignment, observation, and MAF entry", "PASS" if patients_with_proxy else "WARNING", len(patients_with_proxy), ">=1 patient supports integrated query", "This is a proxy infrastructure query, not a clinical-validity claim.")
@@ -924,7 +918,7 @@ def main() -> int:
 
     patients_df, patients_error = safe_read_table(files["patients"])  # type: ignore[arg-type]
     observations_df, observations_error = safe_read_table(files["observations"])  # type: ignore[arg-type]
-    variant_df, variant_error = safe_read_table(files["variant_observations"])  # type: ignore[arg-type]
+    enhanced_df, enhanced_error = safe_read_table(files["enhanced_observations"])  # type: ignore[arg-type]
     clone_df, clone_error = safe_read_table(files["clone_groups"])  # type: ignore[arg-type]
     prop_df, prop_error = safe_read_table(files["clone_proportions"])  # type: ignore[arg-type]
     medications_df, medications_error = safe_read_table(files["medications"])  # type: ignore[arg-type]
@@ -932,7 +926,7 @@ def main() -> int:
     for label, error in (
         ("patients", patients_error),
         ("observations", observations_error),
-        ("variant observations", variant_error),
+        ("enhanced observations", enhanced_error),
         ("clone groups", clone_error),
         ("clone proportions", prop_error),
         ("medications", medications_error),
@@ -964,7 +958,7 @@ def main() -> int:
         metrics,
         patients_df,
         observations_df,
-        variant_df,
+        enhanced_df,
         clone_df,
         prop_df,
         patient_ids,
@@ -982,7 +976,7 @@ def main() -> int:
         metrics,
         clone_genes_by_patient_clone,
         maf_genes_by_patient_clone,
-        clinical_context.get("variant_patient_ids", set()),  # type: ignore[arg-type]
+        clinical_context.get("enhanced_patient_ids", set()),  # type: ignore[arg-type]
         medications_df,
         observations_df,
     )

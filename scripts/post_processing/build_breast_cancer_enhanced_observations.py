@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a clone-aware breast-cancer observations file with variant detail rows.
+"""Create enhanced breast cancer observations with variant detail rows.
 
 The script joins breast_cancer_clone_proportions.csv, observations.csv and
 breast_cancer_gene_selection.csv, drops genes whose clone fraction is below
@@ -60,7 +60,7 @@ from build_breast_cancer_clones import (
 
 
 DEFAULT_PROPORTIONS_NAME = "breast_cancer_clone_proportions.csv"
-DEFAULT_OUTPUT_NAME = "observations_pruned_by_clone_vaf.csv"
+DEFAULT_OUTPUT_NAME = "enhanced_observations.csv"
 DEFAULT_ASSIGNMENTS_NAME = "breast_cancer_driver_assignments.csv"
 DEFAULT_CIVIC_DRIVER_VARIANTS_NAME = "civic_breast_cancer_driver_variants_hg38.csv"
 DEFAULT_DRIVER_VARIANTS_NAME = "breast_cancer_driver_variants_hg38.csv"
@@ -182,7 +182,7 @@ def parse_args() -> argparse.Namespace:
         "--output",
         type=Path,
         help=(
-            "Output CSV path. Defaults to observations_pruned_by_clone_vaf.csv in "
+            f"Output CSV path. Defaults to {DEFAULT_OUTPUT_NAME} in "
             "the same directory as the input observations.csv."
         ),
     )
@@ -198,7 +198,7 @@ def parse_args() -> argparse.Namespace:
         "--threshold",
         type=float,
         default=5.0,
-        help="Drop genes at any timepoint with clone VAF below this percentage. Default: 5.0",
+        help="Omit genes at visits where their clone percentage is below this cutoff. Default: %(default)s",
     )
     parser.add_argument(
         "--civic-driver-variants",

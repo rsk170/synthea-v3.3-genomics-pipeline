@@ -21,10 +21,12 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.GregorianCalendar;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
@@ -91,6 +93,7 @@ public class CSVExporter {
    * Writer for observations.csv.
    */
   private OutputStreamWriter observations;
+  private OutputStreamWriter breastGeneSelections;
   /**
    * Writer for procedures.csv.
    */
@@ -224,6 +227,15 @@ public class CSVExporter {
 
       observations = getWriter(outputDirectory, "observations.csv", append, includedFiles,
           excludedFiles);
+      // This companion file follows the observations export window and include settings.
+      String selectionFile = "breast_cancer_gene_selection.csv";
+      boolean newSelections = !append || !outputDirectory.resolve(selectionFile).toFile().exists();
+      breastGeneSelections = observations == NO_OP ? NO_OP
+          : getWriter(outputDirectory, selectionFile, append, Collections.emptyList(), excludedFiles);
+      if (newSelections) {
+        breastGeneSelections.write("patient_id,gene,gene_selection_source,treatment_group,"
+            + "association,draw_number,baseline_date" + NEWLINE);
+      }
 
       procedures = getWriter(outputDirectory, "procedures.csv", append, includedFiles,
           excludedFiles);
@@ -478,6 +490,7 @@ public class CSVExporter {
   public void export(Person person, long time) throws IOException {
 
     String personID = patient(person, time);
+    Set<String> exportedGenes = new HashSet<>();
 
     for (Encounter encounter : person.record.encounters) {
 
@@ -506,6 +519,15 @@ public class CSVExporter {
 
       for (Observation observation : encounter.observations) {
         observation(personID, encounterID, observation);
+        if (breastGeneSelections != NO_OP && observation.value instanceof Code
+            && "69548-6".equals(observation.codes.get(0).code)
+            && "Genetic variant assessment".equals(observation.codes.get(0).display)) {
+          String gene = ((Code) observation.value).display.split(" ", 2)[0];
+          if (exportedGenes.add(gene)) {
+            write(breastGeneSelection(person, personID, gene, observation.start),
+                breastGeneSelections);
+          }
+        }
       }
 
       for (Procedure procedure : encounter.procedures) {
@@ -580,6 +602,7 @@ public class CSVExporter {
     medications.flush();
     careplans.flush();
     observations.flush();
+    breastGeneSelections.flush();
     procedures.flush();
     immunizations.flush();
     imagingStudies.flush();
@@ -842,6 +865,22 @@ public class CSVExporter {
 
     s.append(NEWLINE);
     write(s.toString(), allergies);
+  }
+
+  /** Format the successful draw saved by the assignment module before any follow-up visits. */
+  static String breastGeneSelection(Person person, String id, String gene, long date) {
+    String selection = (String) person.attributes.get("driver_selection_" + gene);
+    String fields;
+    if ("general".equals(selection)) {
+      fields = "general,,,";
+    } else {
+      if (selection == null || !selection.matches(
+          "(chemo|endocrine|her2|cdk46):(sensitivity|resistance):[12]")) {
+        throw new IllegalStateException("Missing or invalid breast driver draw for " + gene);
+      }
+      fields = "treatment_related," + selection.replace(':', ',');
+    }
+    return id + "," + gene + "," + fields + "," + iso8601Timestamp(date) + NEWLINE;
   }
 
   /**

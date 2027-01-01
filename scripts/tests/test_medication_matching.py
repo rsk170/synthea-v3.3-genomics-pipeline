@@ -24,12 +24,13 @@ class MedicationMatchingTest(unittest.TestCase):
             'Lapatinib': {'ERBB2 R678Q'},
             'Neratinib': {'ERBB2 R678Q', 'ERBB2 V842I', 'ERBB2 D769Y', 'ERBB2 L869R'},
         }
+        selection = observations.Selection("treatment_related", "her2", "sensitivity", "2")
         for drug, candidates in expected.items():
             for trend in ('decreasing', 'increasing', 'stable', 'unknown', None):
                 with self.subTest(drug=drug, trend=trend):
                     trends = {('p', 'ERBB2'): ('d2', trend)} if trend else {}
                     row, source = observations.choose_patient_gene_variant(
-                        'p', 'ERBB2', civic, trends, {'p': [('d1', drug)]}, drivers, {})
+                        'p', 'ERBB2', civic, trends, {'p': [('d1', drug)]}, drivers, {}, selection)
                     if trend == 'decreasing' and candidates:
                         self.assertEqual(source, 'civic')
                         self.assertIn(row['civic_submitted_variant'], candidates)
@@ -45,7 +46,7 @@ class MedicationMatchingTest(unittest.TestCase):
             with self.subTest(courses=courses):
                 row, source = observations.choose_patient_gene_variant(
                     'p', 'ERBB2', civic, {('p', 'ERBB2'): ('d2', 'decreasing')},
-                    {'p': courses}, drivers, {})
+                    {'p': courses}, drivers, {}, selection)
                 self.assertEqual(source, expected_source)
                 if source == 'civic':
                     self.assertEqual(row['drug_name'], 'Lapatinib')
@@ -56,10 +57,11 @@ class MedicationMatchingTest(unittest.TestCase):
         patients = [f'p{i}' for i in range(50)]
         meds = {p: [('d1', 'Neratinib')] for p in patients}
         trends = {(p, 'ERBB2'): ('d2', 'increasing') for p in patients}
+        selection = observations.Selection('treatment_related', 'her2', 'resistance', '2')
         assignments = []
         for p in patients:
             row, source = observations.choose_patient_gene_variant(
-                p, 'ERBB2', civic, trends, meds, drivers, {})
+                p, 'ERBB2', civic, trends, meds, drivers, {}, selection)
             assignments.append(dict(patient_id=p, gene='ERBB2', variant_source=source,
                                     genomic_change=row[observations.HGVS]))
         changes = {r['genomic_change'] for r in assignments}
@@ -143,7 +145,9 @@ class MedicationMatchingTest(unittest.TestCase):
             clones.write_text('patient_id,clone_id,genes,t0_date,t0_vaf_pct,t1_date,t1_vaf_pct,t2_date,t2_vaf_pct\n'
                               + ''.join(f'{p},clone_1,PIK3CA,d1,1,d2,4,,\n' for p in patients))
             rows = observations.assign_clone_drivers(
-                clones, 5, [], {}, civic, trends, meds, drivers, {})
+                clones, 5, [], {}, civic, trends, meds, drivers, {},
+                {(p, 'PIK3CA'): observations.Selection('treatment_related', 'her2', 'resistance', '1')
+                 for p in patients})
         self.assertEqual({row['genomic_change'] for row in rows}, {'shared'})
         self.assertEqual({row['patient_id']: row['variant_source'] for row in rows}, {
             'tdm1': 'driver', 'trastuzumab': 'civic', 'both': 'civic', 'enhertu': 'driver'})

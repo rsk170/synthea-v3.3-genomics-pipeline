@@ -1827,7 +1827,9 @@
       "direct_transition": "CDK46_Resistance_Draw_2"
     },
     "Chemo_Draw_1": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "chemo:sensitivity:1",
       "distributed_transition": [
         {
           "transition": "Check_TP53_CHEMO1",
@@ -1845,7 +1847,9 @@
       ]
     },
     "Chemo_Resistance_Draw": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "chemo:resistance:1",
       "distributed_transition": [
         {
           "transition": "Check_TP53_CHEMORES",
@@ -1858,7 +1862,9 @@
       ]
     },
     "Chemo_Resistance_Draw_2": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "chemo:resistance:2",
       "distributed_transition": [
         {
           "transition": "Check_TP53_CHEMORES2",
@@ -1871,7 +1877,9 @@
       ]
     },
     "Endocrine_Draw_1": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "endocrine:sensitivity:1",
       "distributed_transition": [
         {
           "transition": "Check_ESR1_ENDO1",
@@ -1892,7 +1900,9 @@
       ]
     },
     "Endocrine_Draw_2": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "endocrine:sensitivity:2",
       "distributed_transition": [
         {
           "transition": "Check_PIK3CA_ENDO2",
@@ -1925,7 +1935,9 @@
       ]
     },
     "Endocrine_Resistance_Draw": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "endocrine:resistance:1",
       "distributed_transition": [
         {
           "transition": "Check_ARID1A_ENDORES1",
@@ -1942,7 +1954,9 @@
       ]
     },
     "Endocrine_Resistance_Draw_2": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "endocrine:resistance:2",
       "distributed_transition": [
         {
           "transition": "Check_ARID1A_ENDORES2",
@@ -1971,7 +1985,9 @@
       ]
     },
     "HER2_Draw_1": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "her2:sensitivity:1",
       "distributed_transition": [
         {
           "transition": "Check_PIK3CA_HER2_1",
@@ -1984,7 +2000,9 @@
       ]
     },
     "HER2_Draw_2": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "her2:sensitivity:2",
       "distributed_transition": [
         {
           "transition": "Check_PIK3CA_HER2_2",
@@ -2005,7 +2023,9 @@
       ]
     },
     "HER2_Resistance_Draw": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "her2:resistance:1",
       "distributed_transition": [
         {
           "transition": "Check_PTEN_HER2_RES1",
@@ -2046,7 +2066,9 @@
       ]
     },
     "CDK46_Draw_1": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "cdk46:sensitivity:1",
       "distributed_transition": [
         {
           "transition": "Check_ESR1_CDK1",
@@ -2087,7 +2109,9 @@
       ]
     },
     "CDK46_Draw_2": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "cdk46:sensitivity:2",
       "distributed_transition": [
         {
           "transition": "Check_ESR1_CDK2",
@@ -2100,7 +2124,9 @@
       ]
     },
     "CDK46_Resistance_Draw": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "cdk46:resistance:1",
       "distributed_transition": [
         {
           "transition": "Check_RB1_CDKRES",
@@ -2121,7 +2147,9 @@
       ]
     },
     "CDK46_Resistance_Draw_2": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "cdk46:resistance:2",
       "distributed_transition": [
         {
           "transition": "Check_RB1_CDKRES2",
@@ -2677,23 +2705,6 @@
       },
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
-    "Check_ESR1_ENDO2": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "has_gene_ESR1",
-            "operator": "==",
-            "value": true
-          },
-          "transition": "Endocrine_Draw_2"
-        },
-        {
-          "transition": "Set_ESR1_ENDO"
-        }
-      ]
-    },
     "Set_ESR1_ENDO": {
       "type": "SetAttribute",
       "attribute": "has_gene_ESR1",
@@ -2716,6 +2727,12 @@
         "code": "10828004",
         "display": "ESR1 mutation positive"
       },
+      "direct_transition": "Save_Selection_ESR1_ENDO"
+    },
+    "Save_Selection_ESR1_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_ESR1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_ESR2_ENDO2": {
@@ -2798,6 +2815,12 @@
         "code": "10828004",
         "display": "PIK3CA mutation positive"
       },
+      "direct_transition": "Save_Selection_PIK3CA_ENDO"
+    },
+    "Save_Selection_PIK3CA_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_PIK3CA",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_NF1_ENDORES": {
@@ -2839,6 +2862,12 @@
         "code": "10828004",
         "display": "NF1 mutation positive"
       },
+      "direct_transition": "Save_Selection_NF1_ENDO"
+    },
+    "Save_Selection_NF1_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_NF1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_BRAF_HER2_1": {
@@ -2921,6 +2950,12 @@
         "code": "10828004",
         "display": "PIK3CA mutation positive"
       },
+      "direct_transition": "Save_Selection_PIK3CA_HER2"
+    },
+    "Save_Selection_PIK3CA_HER2": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_PIK3CA",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_ESR1_HER2_1": {
@@ -3085,6 +3120,12 @@
         "code": "10828004",
         "display": "ERBB3 mutation positive"
       },
+      "direct_transition": "Save_Selection_ERBB3"
+    },
+    "Save_Selection_ERBB3": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_ERBB3",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_MET_HER2_RES": {
@@ -3184,6 +3225,12 @@
         "code": "10828004",
         "display": "ESR1 mutation positive"
       },
+      "direct_transition": "Save_Selection_ESR1_CDK"
+    },
+    "Save_Selection_ESR1_CDK": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_ESR1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_PIK3CA_CDK1": {
@@ -3242,6 +3289,12 @@
         "code": "10828004",
         "display": "PIK3CA mutation positive"
       },
+      "direct_transition": "Save_Selection_PIK3CA_CDK"
+    },
+    "Save_Selection_PIK3CA_CDK": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_PIK3CA",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_CDKN2A_CDK1": {
@@ -3655,6 +3708,12 @@
         "code": "10828004",
         "display": "RB1 mutation positive"
       },
+      "direct_transition": "Save_Selection_RB1_CDK"
+    },
+    "Save_Selection_RB1_CDK": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_RB1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_CCND3_CDK2": {
@@ -3829,6 +3888,12 @@
         "code": "10828004",
         "display": "FAT1 mutation positive"
       },
+      "direct_transition": "Save_Selection_FAT1_CDK"
+    },
+    "Save_Selection_FAT1_CDK": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_FAT1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_PTEN_CDKRES1": {
@@ -3887,6 +3952,12 @@
         "code": "10828004",
         "display": "PTEN mutation positive"
       },
+      "direct_transition": "Save_Selection_PTEN_CDK"
+    },
+    "Save_Selection_PTEN_CDK": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_PTEN",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_NF1_CDKRES1": {
@@ -3945,6 +4016,12 @@
         "code": "10828004",
         "display": "NF1 mutation positive"
       },
+      "direct_transition": "Save_Selection_NF1_CDK"
+    },
+    "Save_Selection_NF1_CDK": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_NF1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Set_CCNE1": {
@@ -4300,7 +4377,9 @@
       ]
     },
     "Select_Driver_Gene": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "general",
       "distributed_transition": [
         {
           "transition": "Check_TP53",
@@ -4478,6 +4557,12 @@
         "code": "10828004",
         "display": "TP53 mutation positive"
       },
+      "direct_transition": "Save_Selection_TP53"
+    },
+    "Save_Selection_TP53": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_TP53",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_PIK3CA": {
@@ -4539,6 +4624,12 @@
         "code": "10828004",
         "display": "PIK3CA mutation positive"
       },
+      "direct_transition": "Save_Selection_PIK3CA"
+    },
+    "Save_Selection_PIK3CA": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_PIK3CA",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_ARID1A": {
@@ -4611,6 +4702,12 @@
         "code": "10828004",
         "display": "ARID1A mutation positive"
       },
+      "direct_transition": "Save_Selection_ARID1A"
+    },
+    "Save_Selection_ARID1A": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_ARID1A",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_CCND1": {
@@ -4652,6 +4749,12 @@
         "code": "10828004",
         "display": "CCND1 mutation positive"
       },
+      "direct_transition": "Save_Selection_CCND1"
+    },
+    "Save_Selection_CCND1": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_CCND1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_PTEN": {
@@ -4713,6 +4816,12 @@
         "code": "10828004",
         "display": "PTEN mutation positive"
       },
+      "direct_transition": "Save_Selection_PTEN"
+    },
+    "Save_Selection_PTEN": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_PTEN",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_YWHAZ": {
@@ -4754,6 +4863,12 @@
         "code": "10828004",
         "display": "YWHAZ mutation positive"
       },
+      "direct_transition": "Save_Selection_YWHAZ"
+    },
+    "Save_Selection_YWHAZ": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_YWHAZ",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_MYC": {
@@ -4795,6 +4910,12 @@
         "code": "10828004",
         "display": "MYC mutation positive"
       },
+      "direct_transition": "Save_Selection_MYC"
+    },
+    "Save_Selection_MYC": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_MYC",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_GATA3": {
@@ -4836,6 +4957,12 @@
         "code": "10828004",
         "display": "GATA3 mutation positive"
       },
+      "direct_transition": "Save_Selection_GATA3"
+    },
+    "Save_Selection_GATA3": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_GATA3",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_ZNF703": {
@@ -4877,6 +5004,12 @@
         "code": "10828004",
         "display": "ZNF703 mutation positive"
       },
+      "direct_transition": "Save_Selection_ZNF703"
+    },
+    "Save_Selection_ZNF703": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_ZNF703",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_MAP2K4": {
@@ -4918,6 +5051,12 @@
         "code": "10828004",
         "display": "MAP2K4 mutation positive"
       },
+      "direct_transition": "Save_Selection_MAP2K4"
+    },
+    "Save_Selection_MAP2K4": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_MAP2K4",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_RB1": {
@@ -4985,6 +5124,12 @@
         "code": "10828004",
         "display": "RB1 mutation positive"
       },
+      "direct_transition": "Save_Selection_RB1"
+    },
+    "Save_Selection_RB1": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_RB1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_MAP3K1": {
@@ -5026,6 +5171,12 @@
         "code": "10828004",
         "display": "MAP3K1 mutation positive"
       },
+      "direct_transition": "Save_Selection_MAP3K1"
+    },
+    "Save_Selection_MAP3K1": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_MAP3K1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_PARK2": {
@@ -5067,6 +5218,12 @@
         "code": "10828004",
         "display": "PARK2 mutation positive"
       },
+      "direct_transition": "Save_Selection_PARK2"
+    },
+    "Save_Selection_PARK2": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_PARK2",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_BRCA2": {
@@ -5108,6 +5265,12 @@
         "code": "10828004",
         "display": "BRCA2 mutation positive"
       },
+      "direct_transition": "Save_Selection_BRCA2"
+    },
+    "Save_Selection_BRCA2": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_BRCA2",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_NCOR1": {
@@ -5149,6 +5312,12 @@
         "code": "10828004",
         "display": "NCOR1 mutation positive"
       },
+      "direct_transition": "Save_Selection_NCOR1"
+    },
+    "Save_Selection_NCOR1": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_NCOR1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_CDH1": {
@@ -5190,6 +5359,12 @@
         "code": "10828004",
         "display": "CDH1 mutation positive"
       },
+      "direct_transition": "Save_Selection_CDH1"
+    },
+    "Save_Selection_CDH1": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_CDH1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_PRKCI": {
@@ -5231,6 +5406,12 @@
         "code": "10828004",
         "display": "PRKCI mutation positive"
       },
+      "direct_transition": "Save_Selection_PRKCI"
+    },
+    "Save_Selection_PRKCI": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_PRKCI",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_KMT2C": {
@@ -5272,6 +5453,12 @@
         "code": "10828004",
         "display": "KMT2C mutation positive"
       },
+      "direct_transition": "Save_Selection_KMT2C"
+    },
+    "Save_Selection_KMT2C": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_KMT2C",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_LINC00290": {
@@ -5313,6 +5500,12 @@
         "code": "10828004",
         "display": "LINC00290 mutation positive"
       },
+      "direct_transition": "Save_Selection_LINC00290"
+    },
+    "Save_Selection_LINC00290": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_LINC00290",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_MCL1": {
@@ -5354,6 +5547,12 @@
         "code": "10828004",
         "display": "MCL1 mutation positive"
       },
+      "direct_transition": "Save_Selection_MCL1"
+    },
+    "Save_Selection_MCL1": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_MCL1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_CBFB": {
@@ -5395,6 +5594,12 @@
         "code": "10828004",
         "display": "CBFB mutation positive"
       },
+      "direct_transition": "Save_Selection_CBFB"
+    },
+    "Save_Selection_CBFB": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_CBFB",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_FOXQ1": {
@@ -5436,6 +5641,12 @@
         "code": "10828004",
         "display": "FOXQ1 mutation positive"
       },
+      "direct_transition": "Save_Selection_FOXQ1"
+    },
+    "Save_Selection_FOXQ1": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_FOXQ1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_NF1": {
@@ -5508,6 +5719,12 @@
         "code": "10828004",
         "display": "NF1 mutation positive"
       },
+      "direct_transition": "Save_Selection_NF1"
+    },
+    "Save_Selection_NF1": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_NF1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_MECOM": {
@@ -5549,6 +5766,12 @@
         "code": "10828004",
         "display": "MECOM mutation positive"
       },
+      "direct_transition": "Save_Selection_MECOM"
+    },
+    "Save_Selection_MECOM": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_MECOM",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_NOTCH2": {
@@ -5590,6 +5813,12 @@
         "code": "10828004",
         "display": "NOTCH2 mutation positive"
       },
+      "direct_transition": "Save_Selection_NOTCH2"
+    },
+    "Save_Selection_NOTCH2": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_NOTCH2",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Check_CDKN2A": {
@@ -5631,6 +5860,12 @@
         "code": "10828004",
         "display": "CDKN2A mutation positive"
       },
+      "direct_transition": "Save_Selection_CDKN2A"
+    },
+    "Save_Selection_CDKN2A": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_CDKN2A",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
     "Increment_Assigned_Driver_Count": {
@@ -5784,6 +6019,12 @@
         "code": "10828004",
         "display": "CHEK2 mutation positive"
       },
+      "direct_transition": "Save_Selection_CHEK2"
+    },
+    "Save_Selection_CHEK2": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_CHEK2",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Set_TP53_CHEMO": {
@@ -5808,6 +6049,12 @@
         "code": "10828004",
         "display": "TP53 mutation positive"
       },
+      "direct_transition": "Save_Selection_TP53_CHEMO"
+    },
+    "Save_Selection_TP53_CHEMO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_TP53",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_ESR1_ENDO1": {
@@ -5872,6 +6119,12 @@
         "code": "10828004",
         "display": "GATA3 mutation positive"
       },
+      "direct_transition": "Save_Selection_GATA3_ENDO"
+    },
+    "Save_Selection_GATA3_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_GATA3",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_MAP3K1_ENDO1": {
@@ -5913,6 +6166,12 @@
         "code": "10828004",
         "display": "MAP3K1 mutation positive"
       },
+      "direct_transition": "Save_Selection_MAP3K1_ENDO"
+    },
+    "Save_Selection_MAP3K1_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_MAP3K1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_MAP2K4_ENDO1": {
@@ -6022,6 +6281,12 @@
         "code": "10828004",
         "display": "MAP2K4 mutation positive"
       },
+      "direct_transition": "Save_Selection_MAP2K4_ENDO"
+    },
+    "Save_Selection_MAP2K4_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_MAP2K4",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_STK11_ENDO2": {
@@ -6063,6 +6328,12 @@
         "code": "10828004",
         "display": "STK11 mutation positive"
       },
+      "direct_transition": "Save_Selection_STK11_ENDO"
+    },
+    "Save_Selection_STK11_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_STK11",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_AKT1_ENDO2": {
@@ -6104,6 +6375,12 @@
         "code": "10828004",
         "display": "AKT1 mutation positive"
       },
+      "direct_transition": "Save_Selection_AKT1_ENDO"
+    },
+    "Save_Selection_AKT1_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_AKT1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_ARID1A_ENDORES1": {
@@ -6145,6 +6422,12 @@
         "code": "10828004",
         "display": "ARID1A mutation positive"
       },
+      "direct_transition": "Save_Selection_ARID1A_ENDO"
+    },
+    "Save_Selection_ARID1A_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_ARID1A",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_RUNX1_ENDORES1": {
@@ -6186,6 +6469,12 @@
         "code": "10828004",
         "display": "RUNX1 mutation positive"
       },
+      "direct_transition": "Save_Selection_RUNX1_ENDO"
+    },
+    "Save_Selection_RUNX1_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_RUNX1",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_CTCF_ENDORES1": {
@@ -6227,6 +6516,12 @@
         "code": "10828004",
         "display": "CTCF mutation positive"
       },
+      "direct_transition": "Save_Selection_CTCF_ENDO"
+    },
+    "Save_Selection_CTCF_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_CTCF",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_ARID1A_ENDORES2": {
@@ -6319,6 +6614,12 @@
         "code": "10828004",
         "display": "TP53 mutation positive"
       },
+      "direct_transition": "Save_Selection_TP53_ENDO"
+    },
+    "Save_Selection_TP53_ENDO": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_TP53",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_ESR1_ENDORES2": {
@@ -6417,6 +6718,12 @@
         "code": "10828004",
         "display": "FCGR2A mutation positive"
       },
+      "direct_transition": "Save_Selection_FCGR2A_HER2"
+    },
+    "Save_Selection_FCGR2A_HER2": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_FCGR2A",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "Check_ERBB2_HER2_2": {
@@ -6475,10 +6782,18 @@
         "code": "10828004",
         "display": "ERBB2 mutation positive"
       },
+      "direct_transition": "Save_Selection_ERBB2_HER2"
+    },
+    "Save_Selection_ERBB2_HER2": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_ERBB2",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
     "HER2_Resistance_Draw_2": {
-      "type": "Simple",
+      "type": "SetAttribute",
+      "attribute": "current_driver_draw",
+      "value": "her2:resistance:2",
       "distributed_transition": [
         {
           "transition": "Check_PTEN_HER2_RES2",
@@ -6584,6 +6899,12 @@
         "code": "10828004",
         "display": "PTEN mutation positive"
       },
+      "direct_transition": "Save_Selection_PTEN_HER2"
+    },
+    "Save_Selection_PTEN_HER2": {
+      "type": "SetAttribute",
+      "attribute": "driver_selection_PTEN",
+      "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     }
   },

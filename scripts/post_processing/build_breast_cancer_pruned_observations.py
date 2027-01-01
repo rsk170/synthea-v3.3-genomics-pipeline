@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Create a clone-aware breast-cancer observations file with variant detail rows.
 
-The script reads breast_cancer_clone_proportions.csv and observations.csv, drops
-genes whose clone VAF is below a threshold at a given sequencing timepoint, and
+The script joins breast_cancer_clone_proportions.csv, observations.csv and
+breast_cancer_gene_selection.csv, drops genes whose clone fraction is below
+the reporting threshold at a given sequencing timepoint, and
 rewrites the remaining genomic sequencing content into standardized observation
 groups per variant.
 
@@ -19,8 +20,8 @@ The threshold only decides what is reported clinically. Every driver gene of eve
 clone also gets an exact variant in a separate driver-assignment table, including
 drivers that stay below the threshold and never appear in the observations.
 
-When several variants of a gene are possible, each one is weighted by the number of ICGC
-breast tumours that carry it.
+Both draw types can use CIViC unless a conflict released the gene. When several variants of a gene are
+possible, each one is weighted by the number of ICGC breast tumours that carry it.
 
 All variants are reported on hg38: the variant files come from
 convert_variants_to_hg38.py, and hg19 files are refused.
@@ -35,6 +36,7 @@ import random
 import re
 import sys
 from collections import Counter, defaultdict
+from itertools import combinations, product
 from pathlib import Path
 
 from convert_variants_to_hg38 import (
@@ -44,12 +46,15 @@ from convert_variants_to_hg38 import (
     VCF_FIELDS,
     open_text,
 )
+from breast_cancer_gene_selection import FIELDS as SELECTION_FIELDS, Selection
+from build_breast_cancer_clone_proportions import stable_band
 from build_breast_cancer_clones import (
+    build_clone_rows,
+    load_patient_data,
     GENETIC_ASSESSMENT_DESCRIPTION,
     extract_baseline_gene,
     extract_trend_gene,
     parse_clone_genes,
-    newest_observations_csv,
     POST_TREATMENT_PREFIX,
 )
 
@@ -89,6 +94,18 @@ CIVIC_DRUG_ALIASES = {
     "trastuzumab": "Trastuzumab",
 }
 
+DRUG_GROUPS = {
+    "Doxorubicin": "chemo",
+    "Fulvestrant": "endocrine",
+    "Tamoxifen": "endocrine",
+    "Lapatinib": "her2",
+    "Neratinib": "her2",
+    "Trastuzumab": "her2",
+    TDM1: "her2",
+    "Trastuzumab deruxtecan": "her2",
+    "Palbociclib": "cdk46",
+}
+
 GENE_CODE = "48018-6"
 GENE_DESCRIPTION = "Gene studied [ID]"
 GENOMIC_CHANGE_CODE = "81290-9"
@@ -114,6 +131,13 @@ ASSIGNMENT_FIELDS = [
     "max_clone_prevalence_pct",
     "reporting_threshold_pct",
     "clinical_status",
+    *SELECTION_FIELDS,
+    "trend_released",
+    "release_reason",
+    "proposed_latest_trend",
+    "effective_latest_trend",
+    "matched_drugs",
+    "group_agreement",
 ]
 # Extra observation columns, filled only on the genomic DNA change rows. The alleles are
 # written as in a VCF file, where an insertion or deletion includes the base before it.
@@ -285,8 +309,91 @@ def load_low_vaf_targets(
     return baseline_genes_to_remove, dated_genes_to_remove, stats
 
 
+def _visible_trends_hold(dates, fractions, trends):
+    """Only compare visits where both required measurements were reported."""
+    for previous, date in zip(dates, dates[1:]):
+        trend = trends.get(date)
+        if trend == "stable":
+            previous = dates[0]
+        if previous not in fractions or date not in fractions:
+            continue
+        earlier, now = fractions[previous], fractions[date]
+        if trend == "increasing" and now <= earlier:
+            return False
+        if trend == "decreasing" and now >= earlier:
+            return False
+        if trend == "stable":
+            low, high = stable_band(earlier)
+            if not low - 1e-8 <= now <= high + 1e-8:
+                return False
+    return True
+
+
+def protect_visible_trends(patient, timepoints, reported, stats):
+    """Redistribute only the hidden share. A general gene can have a real trend."""
+    dates = sorted(timepoints)
+    if not dates or len(timepoints[dates[0]]) == 1:
+        return
+    raw = defaultdict(dict)
+    for date, records in timepoints.items():
+        for genes, share in records:
+            if genes[0] in reported[date]:
+                raw[tuple(genes)][date] = share
+
+    trends = {genes: [patient["gene_trends"].get(g, {}) for g in genes] for genes in raw}
+    active = {genes for genes, labels in trends.items()
+              if any(v != "unknown" for label in labels for v in label.values())}
+    # Prefer genuinely unconstrained general clones. A clone with a response
+    # can receive a transfer only if its own visible comparisons still pass.
+    free = {genes for genes in raw if genes not in active
+            and all(patient["selections"][g].general for g in genes)}
+    recipients = sorted(free) + sorted(active)
+
+    def shown(genes):
+        return {date: reported[date][genes[0]] for date in raw[genes]}
+
+    def valid(genes, values):
+        return all(_visible_trends_hold(dates, values, label) for label in trends[genes])
+
+    def repair(genes, current):
+        # Try the fewest visits first. Check each recipient across all visits
+        # before committing the transfers, including when it receives two.
+        choices = {}
+        for date in dates:
+            if date in current and current[date] > raw[genes][date]:
+                targets = [g for g in recipients if g != genes and date in raw[g]]
+                if targets:
+                    choices[date] = targets
+        for size in range(1, len(choices) + 1):
+            for subset in combinations(choices, size):
+                restored = {**current, **{d: raw[genes][d] for d in subset}}
+                if not valid(genes, restored):
+                    continue
+                for targets in product(*(choices[d] for d in subset)):
+                    proposed = {g: shown(g) for g in targets}
+                    for date, target in zip(subset, targets):
+                        extra = current[date] - restored[date]
+                        proposed[target][date] = round(proposed[target][date] + extra, 2)
+                    if all(valid(g, values) for g, values in proposed.items()):
+                        for date, target in zip(subset, targets):
+                            for gene in genes:
+                                reported[date][gene] = restored[date]
+                            for gene in target:
+                                reported[date][gene] = proposed[target][date]
+                        stats["redirected_clone_visits"] += len(subset)
+                        return
+
+    for genes in sorted(active):
+        current = shown(genes)
+        if not valid(genes, current):
+            repair(genes, current)
+    for genes in active:
+        if not valid(genes, shown(genes)):
+            stats["unresolved_visible_trends"] += 1
+
+
 def load_clone_vaf_map(
-    clone_proportions_path: Path, threshold: float
+    clone_proportions_path: Path, threshold: float, patients: dict
 ) -> tuple[dict[str, dict[str, dict[str, float]]], Counter]:
     gene_vafs: dict[str, dict[str, dict[str, float]]] = defaultdict(lambda: defaultdict(dict))
     clone_vafs_by_timepoint: dict[str, dict[str, list[tuple[list[str], float]]]] = defaultdict(
@@ -349,6 +456,9 @@ def load_clone_vaf_map(
                 for gene in genes:
                     gene_vafs[patient_id][date][gene] = adjusted_vaf
 
+        protect_visible_trends(patient=patients[patient_id], timepoints=patient_timepoints,
+                               reported=gene_vafs[patient_id], stats=stats)
+
     return gene_vafs, stats
 
 
@@ -374,17 +484,8 @@ def lookup_gene_vaf(
     patient_id = row["PATIENT"].strip()
     date = row["DATE"].strip()
     patient_vafs = gene_vafs.get(patient_id, {})
-    exact = patient_vafs.get(date, {}).get(gene)
-    if exact is not None:
-        return exact
-
-    description = row["DESCRIPTION"].strip()
-    if description == GENETIC_ASSESSMENT_DESCRIPTION:
-        for candidate_date in sorted(patient_vafs):
-            vaf = patient_vafs[candidate_date].get(gene)
-            if vaf is not None:
-                return vaf
-    return None
+    # A later detection must never fill a missing baseline.
+    return patient_vafs.get(date, {}).get(gene)
 
 
 def row_should_be_removed(
@@ -567,7 +668,26 @@ def choose_civic_patient_gene_variant(
     if not pool:
         return {}, "missing_civic_match"
 
-    return choose_by_frequency(pool, random), "civic"
+    chosen = choose_by_frequency(pool, random)
+    # The sampled row represents an allele. Other eligible rows can support that
+    # same allele, but must never increase its weight or introduce a later drug.
+    drugs = {normalize_civic_drug_name(row["drug_name"]) for row in pool
+             if row[HGVS] == chosen[HGVS]}
+    chosen["matched_drugs"] = ";".join(sorted(drugs))
+    return chosen, "civic"
+
+
+def medication_agreement(selection: Selection, source: str, matched: str) -> str:
+    if selection.released and source == "civic":
+        raise ValueError("Released driver cannot use a CIViC match")
+    if selection.general:
+        return "not_applicable" if source == "civic" else "general"
+    if source != "civic":
+        return "fallback"
+    groups = {DRUG_GROUPS.get(drug) for drug in matched.split(";")}
+    if selection.treatment_group in groups:
+        return "within_group"
+    return "unmapped" if None in groups else "outside_group_only"
 
 
 def choose_patient_gene_variant(
@@ -578,16 +698,16 @@ def choose_patient_gene_variant(
     patient_medications: dict[str, list[tuple[str, str]]],
     driver_variants: dict[str, list[dict[str, str]]],
     non_disruptive_variants: dict[str, list[dict[str, str]]],
+    selection: Selection,
 ) -> tuple[dict[str, str], str]:
-    civic_variant, _ = choose_civic_patient_gene_variant(
-        patient_id,
-        gene,
-        civic_variants,
-        latest_gene_trends,
-        patient_medications,
-    )
-    if civic_variant:
-        return civic_variant, "civic"
+    # Eligibility follows the gene's own response, regardless of the initial
+    # draw. A whole-patient release overrides even a directional raw observation.
+    if not selection.released:
+        civic_variant, _ = choose_civic_patient_gene_variant(
+            patient_id, gene, civic_variants, latest_gene_trends, patient_medications
+        )
+        if civic_variant:
+            return civic_variant, "civic"
 
     pool = driver_variants.get(gene)
     source = "driver"
@@ -713,6 +833,7 @@ def transform_observations(
     driver_variants: dict[str, list[dict[str, str]]],
     non_disruptive_variants: dict[str, list[dict[str, str]]],
     patient_variant_cache: dict[tuple[str, str], tuple[dict[str, str], str]],
+    selections: dict[tuple[str, str], Selection],
 ) -> tuple[list[dict[str, str]], list[dict[str, str]], list[str], Counter]:
     kept_rows: list[dict[str, str]] = []
     removed_rows: list[dict[str, str]] = []
@@ -770,6 +891,7 @@ def transform_observations(
                     patient_medications,
                     driver_variants,
                     non_disruptive_variants,
+                    selections[patient_id, gene],
                 )
             variant_row, variant_source = patient_variant_cache[cache_key]
 
@@ -811,6 +933,7 @@ def transform_observations(
                         patient_medications,
                         driver_variants,
                         non_disruptive_variants,
+                        selections[patient_id, gene],
                     )
                 variant_row, variant_source = patient_variant_cache[cache_key]
                 vaf_pct = genes_for_date.get(gene)
@@ -848,6 +971,7 @@ def assign_clone_drivers(
     patient_medications: dict[str, list[tuple[str, str]]],
     driver_variants: dict[str, list[dict[str, str]]],
     non_disruptive_variants: dict[str, list[dict[str, str]]],
+    selections: dict[tuple[str, str], Selection],
 ) -> list[dict[str, str]]:
     """Return the exact variant of every clone driver, whether or not it is reported.
 
@@ -881,8 +1005,13 @@ def assign_clone_drivers(
                         patient_medications,
                         driver_variants,
                         non_disruptive_variants,
+                        selections[patient_id, gene],
                     )
+                    patient_variant_cache[patient_id, gene] = choice
                 variant_row, variant_source = choice
+                selection = selections[patient_id, gene]
+                proposed = latest_gene_trends.get((patient_id, gene), ("", ""))[1]
+                matched = variant_row.get("matched_drugs", "") if variant_source == "civic" else ""
                 if (patient_id, gene) in reported:
                     status = REPORTED
                 elif highest < threshold:
@@ -902,6 +1031,12 @@ def assign_clone_drivers(
                         "max_clone_prevalence_pct": f"{highest:g}",
                         "reporting_threshold_pct": f"{threshold:g}",
                         "clinical_status": status,
+                        **vars(selection),
+                        "trend_released": "yes" if selection.released else "no",
+                        "proposed_latest_trend": proposed,
+                        "effective_latest_trend": "unknown" if selection.released else proposed,
+                        "matched_drugs": matched,
+                        "group_agreement": medication_agreement(selection, variant_source, matched),
                     }
                 )
     return assignments
@@ -944,6 +1079,32 @@ def write_rows(output_path: Path, fieldnames: list[str], rows: list[dict[str, st
         writer.writerows(rows)
 
 
+def validate_clone_inputs(path: Path, patients: dict, selections: dict) -> None:
+    """Check all genes (including unreported ones) before sampling any alleles."""
+    seen = set()
+    # In particular, never combine a previous grouping with a newly resolved
+    # response, even if its patient IDs, dates and set of genes still match.
+    expected = {(r["patient_id"], r["clone_id"]): r for r in build_clone_rows(patients)}
+    with path.open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            patient_id = row["patient_id"].strip()
+            patient = patients.get(patient_id)
+            dates = [row[label + "_date"] for label in ("t0", "t1", "t2") if row[label + "_date"]]
+            if not patient or dates != sorted(patient["genomic_dates"] | patient["trend_dates"]):
+                raise ValueError(f"{path}: clone dates do not match observations for {patient_id}")
+            group = expected.pop((patient_id, row["clone_id"]), None)
+            if not group or any(group[k] != row[k] for k in (
+                    "genes", "clone_type", "parent_clone_id", "signature_key")):
+                raise ValueError(f"{path}: rebuild clone groups and proportions for {patient_id}")
+            for gene in parse_clone_genes(row["genes"]):
+                key = patient_id, gene
+                if key in seen or key not in selections:
+                    raise ValueError(f"{path}: duplicate or unmatched clone driver {key}")
+                seen.add(key)
+    if selections.keys() - seen:
+        raise ValueError(f"{path}: missing clone driver {min(selections.keys() - seen)}")
+
+
 def main() -> int:
     args = parse_args()
     repo_root = Path(__file__).resolve().parents[2]
@@ -955,10 +1116,11 @@ def main() -> int:
 
     observations_path = args.observations or clone_proportions_path.with_name("observations.csv")
     if not observations_path.exists():
-        if args.observations is None:
-            observations_path = newest_observations_csv(repo_root)
-        if not observations_path.exists():
-            raise FileNotFoundError(f"Observations file not found: {observations_path}")
+        raise FileNotFoundError(f"Observations file not found: {observations_path}")
+    patients = load_patient_data(observations_path)
+    selections = {(patient_id, gene): draw for patient_id, patient in patients.items()
+                  if patient["trend_dates"] for gene, draw in patient["selections"].items()}
+    validate_clone_inputs(clone_proportions_path, patients, selections)
 
     output_path = args.output or observations_path.with_name(DEFAULT_OUTPUT_NAME)
     medications_path = args.medications or observations_path.with_name(DEFAULT_MEDICATIONS_NAME)
@@ -988,7 +1150,7 @@ def main() -> int:
         clone_proportions_path, args.threshold
     )
     gene_vafs, renormalization_stats = load_clone_vaf_map(
-        clone_proportions_path, args.threshold
+        clone_proportions_path, args.threshold, patients
     )
     founding_genes = load_founding_gene_map(clone_proportions_path)
     civic_variants = load_variant_rows(civic_variants_path)
@@ -1010,9 +1172,9 @@ def main() -> int:
         driver_variants,
         non_disruptive_variants,
         patient_variant_cache,
+        selections,
     )
     add_sample_ids(kept_rows, clone_proportions_path)
-    write_rows(output_path, [*fieldnames, *VARIANT_FIELDS], kept_rows)
     assignments = assign_clone_drivers(
         clone_proportions_path,
         args.threshold,
@@ -1023,7 +1185,9 @@ def main() -> int:
         patient_medications,
         driver_variants,
         non_disruptive_variants,
+        selections,
     )
+    write_rows(output_path, [*fieldnames, *VARIANT_FIELDS], kept_rows)
     assignments_path = args.driver_assignments or output_path.with_name(
         DEFAULT_ASSIGNMENTS_NAME
     )
@@ -1038,6 +1202,10 @@ def main() -> int:
     print(f"Variant frequencies: {args.icgc_maf}")
     print(f"Wrote standardized observations: {output_path}")
     print(f"Wrote driver assignments: {assignments_path}")
+    agreement = Counter(row["group_agreement"] for row in assignments)
+    print(f"Driver selection and medication agreement (n={len(assignments)}): {dict(agreement)}")
+    print("General drivers released for the entire timeline: "
+          f"{sum(row['trend_released'] == 'yes' for row in assignments)}")
     status_counts = Counter(row["clinical_status"] for row in assignments)
     print(
         f"Clone drivers: {len(assignments)}; reported: {status_counts[REPORTED]}; "
@@ -1047,12 +1215,15 @@ def main() -> int:
     erbb2 = erbb2_assignment_counts(
         assignments, civic_variants, latest_gene_trends, patient_medications
     )
-    print(f"ERBB2 assignments: {erbb2['civic']} CIViC, {erbb2['driver']} general driver")
+    print(f"ERBB2 assignments: {erbb2['civic']} CIViC, {erbb2['driver']} driver-library fallback")
     print(
         "Increasing ERBB2 fallbacks with neratinib that match a sensitivity entry: "
         f"{erbb2['sensitivity_overlap']} of {erbb2['increasing_neratinib']}"
     )
     print(f"Threshold: {args.threshold:.2f}%")
+    print("Redistribution adjusted at clone visits: "
+          f"{renormalization_stats['redirected_clone_visits']}. "
+          f"Unresolved visible clones: {renormalization_stats['unresolved_visible_trends']}")
     print(
         "Sequencing timepoints renormalized after thresholding: "
         f"{renormalization_stats['timepoints_renormalized_after_threshold']}"

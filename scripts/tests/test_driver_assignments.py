@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'post_processing'))
+from breast_cancer_gene_selection import Selection
 from build_breast_cancer_clones import patient_order_from_observations
 from build_breast_cancer_complete_maf_files import (add_unreported_drivers, load_variant_index, select_clone_drivers,
                                                     write_patient_proportions)
@@ -39,7 +40,11 @@ class DriverAssignmentTest(unittest.TestCase):
                                      **{f't{i}_vaf_pct': v for i, v in enumerate(values)}))
         rows = [dict(PATIENT='p', CODE='48018-6', DESCRIPTION=f'{g} mutation found', VALUE=g) for g in observed]
         library = {g: [variant(f'{g}_library')] for g in ('TP53', 'PIK3CA', 'ERBB2')}
-        return {r['gene']: r for r in assign_clone_drivers(path, 5.0, rows, cache, {}, {}, {}, library, {})}
+        selections = {('p', 'TP53'): Selection('treatment_related', 'chemo', 'resistance', '1'),
+                      ('p', 'ERBB2'): Selection('treatment_related', 'her2', 'resistance', '2'),
+                      ('p', 'PIK3CA'): Selection('general')}
+        return {r['gene']: r for r in assign_clone_drivers(
+            path, 5.0, rows, cache, {}, {}, {}, library, {}, selections)}
 
     def test_every_driver_gets_a_variant_and_reported_ones_keep_theirs(self):
         result = self.assign(['TP53', 'ERBB2'], {('p', 'TP53'): (variant('chosen'), 'civic'),
@@ -113,7 +118,8 @@ class DriverAssignmentTest(unittest.TestCase):
 
         def choose(patient, trend):
             return choose_patient_gene_variant(patient, 'PIK3CA', civic, {(patient, 'PIK3CA'): ('d2', trend)},
-                                               {patient: [('d1', 'Fulvestrant')]}, generic, {})
+                                               {patient: [('d1', 'Fulvestrant')]}, generic, {},
+                                               Selection('treatment_related', 'endocrine', 'sensitivity', '2'))
         self.assertEqual({choose('p', 'decreasing')[1], choose('p', 'stable')[1]}, {'civic', 'driver'})
         self.assertAlmostEqual(shares(lambda i: choose(f'p{i}', 'stable')[0])['common'], 8 / 9, delta=.03)
 

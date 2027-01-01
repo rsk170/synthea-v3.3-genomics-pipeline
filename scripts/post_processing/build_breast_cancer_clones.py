@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Build minimal breast cancer clone groupings from Synthea observations.csv.
 
-The script reconstructs per-patient clone groupings from:
+The script constructs per-patient clone groupings from:
+- successful gene draws from breast_cancer_gene_selection.csv
 - baseline genomic profile genes from "Genetic variant assessment"
 - later post-treatment clone-trend observations
 
 Clone construction rules:
 - all genes start at baseline state "present"
-- likely non-treatment random drivers seed early founding/branch clones
+- prefer unconstrained general drivers for the founder
 - later informative genes are grouped into late clones by exact full signature
 - output rows represent new genes added at each clone plus the cumulative genotype
 - patients with no post-treatment clone-trend rows are skipped
@@ -21,7 +22,10 @@ import math
 import random
 import sys
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
+
+from breast_cancer_gene_selection import FILENAME, load_selections
 
 
 GENETIC_ASSESSMENT_DESCRIPTION = "Genetic variant assessment"
@@ -138,7 +142,13 @@ def parse_args() -> argparse.Namespace:
             "same directory as the input observations.csv."
         ),
     )
+    add_selection_arguments(parser)
     return parser.parse_args()
+
+
+def add_selection_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--legacy-infer-selection", action="store_true",
+                        help="Exploratory use only. Infer source on a copy of a pre-export cohort.")
 
 
 def newest_observations_csv(repo_root: Path) -> Path:
@@ -374,7 +384,8 @@ def founder_category(gene: str) -> int:
     return 3
 
 
-def founder_rank(gene: str, flags: dict[str, bool], candidate_genes: set[str]) -> tuple:
+def founder_rank(gene: str, flags: dict[str, bool], candidate_genes: set[str],
+                 treatment_genes: set[str]) -> tuple:
     category = founder_category(gene)
     subtype_score = 0
 
@@ -390,7 +401,7 @@ def founder_rank(gene: str, flags: dict[str, bool], candidate_genes: set[str]) -
     if flags["luminal_like"] and gene in {"PIK3CA", "GATA3", "MAP3K1"}:
         subtype_score -= 15
 
-    if category >= 2 and gene in TREATMENT_RELATED_GENES:
+    if category >= 2 and gene in treatment_genes:
         subtype_score += 25
     if category >= 2 and gene in RECEPTOR_MARKER_GENES:
         subtype_score += 25
@@ -425,12 +436,21 @@ def select_origin_genes(
     if not usable_genes:
         return [], True
 
-    non_treatment_genes = {gene for gene in usable_genes if gene not in TREATMENT_RELATED_GENES}
-    if non_treatment_genes:
-        usable_genes = non_treatment_genes
+    treatment_genes = treatment_assignments(patient_data)
+    usable_genes = (usable_genes - treatment_genes) or usable_genes
+    if "selections" in patient_data:
+        # Keep a free clone available before grouping the responding genes.
+        unconstrained = {
+            gene for gene in usable_genes
+            if all(state == "unknown" for state in gene_signatures[gene][1:])
+        }
+        usable_genes = unconstrained or usable_genes
+        # Restore the original preference within equally constrained candidates.
+        usable_genes = (usable_genes - TREATMENT_RELATED_GENES) or usable_genes
 
     flags = subtype_flags(patient_data)
-    ranked = sorted(usable_genes, key=lambda gene: founder_rank(gene, flags, usable_genes))
+    ranked = sorted(usable_genes, key=lambda gene: founder_rank(
+        gene, flags, usable_genes, treatment_genes))
     best_category = founder_category(ranked[0])
     origin_signature = gene_signatures[ranked[0]]
 
@@ -450,6 +470,12 @@ def select_origin_genes(
     return sorted(selected), False
 
 
+def treatment_assignments(patient_data: dict) -> set[str]:
+    if "selections" not in patient_data:
+        return TREATMENT_RELATED_GENES  # Exploratory reconstruction of historical exports only.
+    return {gene for gene, draw in patient_data["selections"].items() if not draw.general}
+
+
 def deterministic_shuffle(patient_id: str, genes: list[str], salt: str = "") -> list[str]:
     ordered = sorted(genes)
     rng = random.Random(f"{patient_id}:{salt}")
@@ -467,10 +493,12 @@ def choose_all_decreasing_origin_gene(
 
     flags = subtype_flags(patient_data)
     usable_genes = set(candidate_genes)
-    ranked = sorted(usable_genes, key=lambda gene: founder_rank(gene, flags, usable_genes))
-    best_rank = founder_rank(ranked[0], flags, usable_genes)
+    treatment_genes = treatment_assignments(patient_data)
+    ranked = sorted(usable_genes, key=lambda gene: founder_rank(
+        gene, flags, usable_genes, treatment_genes))
+    best_rank = founder_rank(ranked[0], flags, usable_genes, treatment_genes)
     best_genes = [
-        gene for gene in ranked if founder_rank(gene, flags, usable_genes) == best_rank
+        gene for gene in ranked if founder_rank(gene, flags, usable_genes, treatment_genes) == best_rank
     ]
     chosen = deterministic_shuffle(patient_id, best_genes, "all-decreasing-origin")[0]
     return [chosen]
@@ -548,7 +576,49 @@ def allocate_noninformative_buckets(
     return [sorted(bucket) for bucket in buckets if bucket], overflow_genes
 
 
-def load_patient_data(observations_path: Path) -> dict[str, dict]:
+def resolve_response_trends(patient_id: str, patient: dict) -> None:
+    """Resolve unavoidable conflicts once, before grouping or selecting alleles.
+
+    If every gene must move in the same direction at a visit, no regrouping
+    can make relative shares sum to 100%. One unconstrained founder suffices
+    for every such visit. Preserve the original single-clone exception.
+    """
+    draws = patient["selections"]
+    dates = sorted(patient["trend_dates"])
+    trends = patient["gene_trends"]
+    patient["proposed_trends"] = dict(trends)
+    if not dates or not draws:
+        return
+    for gene in draws:
+        for date in dates:
+            if trends.get(gene, {}).get(date) not in {"increasing", "decreasing", "stable", "unknown"}:
+                raise ValueError(f"Missing or invalid trend for {patient_id}, {gene}, {date}")
+    if len(draws) <= 2 and len({tuple(trends[g][d] for d in dates) for g in draws}) == 1:
+        return
+
+    conflicts = []
+    for index, date in enumerate(dates, 1):
+        labels = {trends[g][date] for g in draws}
+        if labels == {"increasing"} or labels == {"decreasing"}:
+            conflicts.append(f"t{index}_all_{labels.pop()}")
+    if not conflicts:
+        return
+
+    general = {gene for gene, draw in draws.items() if draw.general}
+    if not general:
+        raise ValueError(f"{patient_id}: conflicting trends with no general driver to release")
+    flags = subtype_flags(patient)
+    treatment = treatment_assignments(patient)
+    gene = min(general, key=lambda g: founder_rank(g, flags, general, treatment))
+    draws[gene] = replace(draws[gene], release_reason=";".join(conflicts))
+    trends[gene] = {date: "unknown" for date in dates}
+
+
+def load_patient_data(observations_path: Path, *, legacy: bool = False) -> dict[str, dict]:
+    baselines = {}
+    selection_path = observations_path.with_name(FILENAME)
+    if legacy and selection_path.exists():
+        raise ValueError(f"Cannot bypass recorded selections at {selection_path}")
     patients: dict[str, dict] = defaultdict(
         lambda: {
             "genomic_dates": set(),
@@ -577,6 +647,9 @@ def load_patient_data(observations_path: Path) -> dict[str, dict]:
                 gene = extract_baseline_gene(value)
                 if gene:
                     patient["baseline_driver_genes"].add(gene)
+                    if (patient_id, gene) in baselines and not legacy:
+                        raise ValueError(f"Duplicate baseline assessment for {patient_id}, {gene}")
+                    baselines[patient_id, gene] = date
                 continue
 
             if description == HER2_IHC_DESCRIPTION:
@@ -601,9 +674,26 @@ def load_patient_data(observations_path: Path) -> dict[str, dict]:
 
             gene = extract_trend_gene(description)
             if gene:
+                previous = patient["gene_trends"][gene].get(date)
+                if not legacy and previous is not None and value != previous:
+                    raise ValueError(f"Conflicting trends for {patient_id}, {gene}, {date}")
                 patient["trend_dates"].add(date)
                 patient["gene_trends"][gene][date] = value
 
+    if legacy:
+        print("Exploratory legacy reconstruction: selection sources are inferred.", file=sys.stderr)
+        return patients
+
+    selections = load_selections(selection_path, baselines)
+    for patient_id, patient in patients.items():
+        genes = patient["baseline_driver_genes"]
+        patient["selections"] = {gene: selections[patient_id, gene] for gene in genes}
+        if not genes:
+            continue  # The export window can exclude the entire baseline.
+        extra = patient["gene_trends"].keys() - genes
+        if extra:
+            raise ValueError(f"Follow-up genes without baseline for {patient_id}: {sorted(extra)}")
+        resolve_response_trends(patient_id, patient)
     return patients
 
 
@@ -702,7 +792,13 @@ def build_clone_rows(
             )
             continue
 
-        if all_signatures_strictly_decreasing(gene_signatures):
+        selections = patient.get("selections")
+        if selections is not None:
+            random_driver_genes = {g for g, draw in selections.items() if draw.general}
+            origin_genes, implicit_origin = select_origin_genes(
+                patient_id, patient, random_driver_genes, gene_signatures, set(genes)
+            )
+        elif all_signatures_strictly_decreasing(gene_signatures):
             # Every gene has an informative trend, so none needs the
             # noninformative random-driver grouping below.
             random_driver_genes = set()
@@ -765,7 +861,8 @@ def build_clone_rows(
             for signature, genes_in_late in list(late_signature_groups.items()):
                 if is_unknown_signature(signature):
                     for gene in genes_in_late:
-                        mergeable_genes.append(("late", signature, gene))
+                        if selections is None or selections[gene].general:
+                            mergeable_genes.append(("late", signature, gene))
 
             target_late_signatures = [
                 signature
@@ -805,6 +902,8 @@ def build_clone_rows(
                         else:
                             source_groups.pop(source_signature, None)
 
+        treatment_genes = treatment_assignments(patient)
+
         def pop_unknown_non_treatment_random_gene() -> str | None:
             candidates: list[tuple[int, int, str, tuple[str, ...], str]] = []
 
@@ -812,7 +911,7 @@ def build_clone_rows(
                 if not is_unknown_signature(signature):
                     continue
                 for gene in genes_in_branch:
-                    if gene in TREATMENT_RELATED_GENES:
+                    if gene in treatment_genes:
                         continue
                     candidates.append((len(genes_in_branch), 0, gene, signature, "branch"))
 
@@ -820,7 +919,7 @@ def build_clone_rows(
                 if not is_unknown_signature(signature):
                     continue
                 for gene in genes_in_late:
-                    if gene in TREATMENT_RELATED_GENES:
+                    if gene in treatment_genes:
                         continue
                     candidates.append((len(genes_in_late), 1, gene, signature, "late"))
 
@@ -1009,7 +1108,7 @@ def main() -> int:
 
     output_path = args.output or observations_path.with_name(DEFAULT_OUTPUT_NAME)
 
-    patients = load_patient_data(observations_path)
+    patients = load_patient_data(observations_path, legacy=args.legacy_infer_selection)
     patient_order = patient_order_from_observations(observations_path)
     rows = build_clone_rows(patients, patient_order=patient_order)
     write_rows(output_path, rows)

@@ -6,8 +6,8 @@
     "It reads already assigned tumor driver genes and records one post-treatment clone trend observation per gene.",
     "decreasing = treatment-sensitive clone expected to shrink",
     "increasing = treatment-resistant clone expected to expand",
-    "stable = treatment-related observed gene without a treatment-specific response rule",
-    "unknown = non-treatment/random-driver gene grouped into mixed clones with treatment-related genes"
+    "stable = clone expected to stay within the permitted range around its baseline proportion",
+    "unknown = no response direction imposed at this visit. Response rules apply to both general and treatment-related draws."
   ],
   "states": {
     "Initial": {
@@ -57,6 +57,181 @@
     "Clear_Trend_ERBB2": {
       "type": "SetAttribute",
       "attribute": "clone_trend_ERBB2",
+      "direct_transition": "Clear_Trend_AKT1"
+    },
+    "Clear_Trend_AKT1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_AKT1",
+      "direct_transition": "Clear_Trend_ARID1A"
+    },
+    "Clear_Trend_ARID1A": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_ARID1A",
+      "direct_transition": "Clear_Trend_BRCA2"
+    },
+    "Clear_Trend_BRCA2": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_BRCA2",
+      "direct_transition": "Clear_Trend_CBFB"
+    },
+    "Clear_Trend_CBFB": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_CBFB",
+      "direct_transition": "Clear_Trend_CCND1"
+    },
+    "Clear_Trend_CCND1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_CCND1",
+      "direct_transition": "Clear_Trend_CDH1"
+    },
+    "Clear_Trend_CDH1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_CDH1",
+      "direct_transition": "Clear_Trend_CDKN2A"
+    },
+    "Clear_Trend_CDKN2A": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_CDKN2A",
+      "direct_transition": "Clear_Trend_CHEK2"
+    },
+    "Clear_Trend_CHEK2": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_CHEK2",
+      "direct_transition": "Clear_Trend_CTCF"
+    },
+    "Clear_Trend_CTCF": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_CTCF",
+      "direct_transition": "Clear_Trend_ERBB3"
+    },
+    "Clear_Trend_ERBB3": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_ERBB3",
+      "direct_transition": "Clear_Trend_ESR1"
+    },
+    "Clear_Trend_ESR1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_ESR1",
+      "direct_transition": "Clear_Trend_FAT1"
+    },
+    "Clear_Trend_FAT1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_FAT1",
+      "direct_transition": "Clear_Trend_FCGR2A"
+    },
+    "Clear_Trend_FCGR2A": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_FCGR2A",
+      "direct_transition": "Clear_Trend_FOXQ1"
+    },
+    "Clear_Trend_FOXQ1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_FOXQ1",
+      "direct_transition": "Clear_Trend_GATA3"
+    },
+    "Clear_Trend_GATA3": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_GATA3",
+      "direct_transition": "Clear_Trend_KMT2C"
+    },
+    "Clear_Trend_KMT2C": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_KMT2C",
+      "direct_transition": "Clear_Trend_LINC00290"
+    },
+    "Clear_Trend_LINC00290": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_LINC00290",
+      "direct_transition": "Clear_Trend_MAP2K4"
+    },
+    "Clear_Trend_MAP2K4": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_MAP2K4",
+      "direct_transition": "Clear_Trend_MAP3K1"
+    },
+    "Clear_Trend_MAP3K1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_MAP3K1",
+      "direct_transition": "Clear_Trend_MCL1"
+    },
+    "Clear_Trend_MCL1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_MCL1",
+      "direct_transition": "Clear_Trend_MECOM"
+    },
+    "Clear_Trend_MECOM": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_MECOM",
+      "direct_transition": "Clear_Trend_MYC"
+    },
+    "Clear_Trend_MYC": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_MYC",
+      "direct_transition": "Clear_Trend_NCOR1"
+    },
+    "Clear_Trend_NCOR1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_NCOR1",
+      "direct_transition": "Clear_Trend_NF1"
+    },
+    "Clear_Trend_NF1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_NF1",
+      "direct_transition": "Clear_Trend_NOTCH2"
+    },
+    "Clear_Trend_NOTCH2": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_NOTCH2",
+      "direct_transition": "Clear_Trend_PARK2"
+    },
+    "Clear_Trend_PARK2": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_PARK2",
+      "direct_transition": "Clear_Trend_PIK3CA"
+    },
+    "Clear_Trend_PIK3CA": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_PIK3CA",
+      "direct_transition": "Clear_Trend_PRKCI"
+    },
+    "Clear_Trend_PRKCI": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_PRKCI",
+      "direct_transition": "Clear_Trend_PTEN"
+    },
+    "Clear_Trend_PTEN": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_PTEN",
+      "direct_transition": "Clear_Trend_RB1"
+    },
+    "Clear_Trend_RB1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_RB1",
+      "direct_transition": "Clear_Trend_RUNX1"
+    },
+    "Clear_Trend_RUNX1": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_RUNX1",
+      "direct_transition": "Clear_Trend_STK11"
+    },
+    "Clear_Trend_STK11": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_STK11",
+      "direct_transition": "Clear_Trend_TP53"
+    },
+    "Clear_Trend_TP53": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_TP53",
+      "direct_transition": "Clear_Trend_YWHAZ"
+    },
+    "Clear_Trend_YWHAZ": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_YWHAZ",
+      "direct_transition": "Clear_Trend_ZNF703"
+    },
+    "Clear_Trend_ZNF703": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_ZNF703",
       "direct_transition": "Chemo_Response_Gate"
     },
     "Chemo_Response_Gate": {

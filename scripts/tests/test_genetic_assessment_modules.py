@@ -68,7 +68,10 @@ class GeneticAssessmentSourceTest(unittest.TestCase):
                     record = states[setter['direct_transition']]
                     self.assertEqual(record['codes'][0]['display'], 'Genetic variant assessment')
                     self.assertEqual(record['value_code']['display'], 'ERBB2 mutation positive')
-                    self.assertEqual(record['direct_transition'], 'Increment_Treatment_Driver_Count')
+                    save = states[record['direct_transition']]
+                    self.assertEqual(save['attribute'], 'driver_selection_ERBB2')
+                    self.assertEqual(save['value_attribute'], 'current_driver_draw')
+                    self.assertEqual(save['direct_transition'], 'Increment_Treatment_Driver_Count')
             self.assertEqual(genes, expected[name])
             self.assertEqual(len(choices), len(genes))
 

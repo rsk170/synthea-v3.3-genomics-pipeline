@@ -12,10 +12,12 @@ import argparse
 import csv
 import math
 import random
+import warnings
 from pathlib import Path
 
 from build_breast_cancer_clones import (
     DEFAULT_OUTPUT_NAME as CLONE_GROUPS_DEFAULT_OUTPUT_NAME,
+    add_selection_arguments,
     build_clone_rows,
     load_patient_data,
     newest_observations_csv,
@@ -64,6 +66,7 @@ def parse_args() -> argparse.Namespace:
             "the same directory as the input clone groups file."
         ),
     )
+    add_selection_arguments(parser)
     return parser.parse_args()
 
 
@@ -160,142 +163,78 @@ def round_percentages(values: list[float]) -> list[float]:
     return [unit / 100 for unit in base_units]
 
 
-def midpoint_state(clone: dict) -> str:
-    return clone["states"][1] if len(clone["states"]) > 2 else "unknown"
-
-
 def stable_band(p0: float) -> tuple[float, float]:
     delta = max(2.0, min(3.5, p0 * 0.08))
     return max(0.0, p0 - delta), min(100.0, p0 + delta)
 
 
-def donor_floor(clone: dict, start: dict[str, float], final: dict[str, float]) -> float:
-    clone_id = clone["clone_id"]
-    p0 = start[clone_id]
-    p2 = final[clone_id]
-    state = midpoint_state(clone)
+def _visit_bounds(clone: dict, baseline: float, endpoint: float | None) -> tuple[int, int]:
+    """Inclusive limits in hundredths of a percentage point, after CSV rounding."""
+    low, high = 0, ROUNDING_UNITS
+    trend = clone["states"][1]
+    if trend == "stable":
+        lower, upper = stable_band(baseline)
+        # Round inward. A band ending at 41.5476 cannot include a printed 41.55.
+        low, high = math.ceil(round(lower * 100, 8)), math.floor(round(upper * 100, 8))
+    elif trend == "increasing":
+        low = round(baseline * 100) + 1
+    elif trend == "decreasing":
+        high = round(baseline * 100) - 1
 
-    if state == "unknown":
-        return 0.5
-    if state == "increasing":
-        return max(0.5, p0 + max(1.0, 0.40 * (p2 - p0)))
-    if state == "decreasing":
-        return max(0.5, p2 + max(1.0, 0.15 * (p0 - p2)))
-    if state == "stable":
-        return stable_band(p0)[0]
-    return 0.5
+    # A midpoint must also leave room for the NEXT change. The final stable
+    # band is measured against baseline, so it imposes no midpoint constraint.
+    if endpoint is not None:
+        if clone["states"][2] == "increasing":
+            high = min(high, round(endpoint * 100) - 1)
+        elif clone["states"][2] == "decreasing":
+            low = max(low, round(endpoint * 100) + 1)
+    return low, high
 
 
 def adjust_midpoint_stable_clones(
     clones: list[dict],
     proportions: dict[str, float],
     start: dict[str, float],
-    final: dict[str, float],
+    final: dict[str, float] | None = None,
 ) -> dict[str, float]:
-    adjusted = dict(proportions)
-    donors_by_priority = sorted(
-        clones,
-        key=lambda clone: (
-            {"unknown": 0, "increasing": 1, "decreasing": 2, "stable": 3}.get(midpoint_state(clone), 4),
-            -start[clone["clone_id"]],
-            clone["clone_id"],
-        ),
-    )
+    """Repair only out-of-bounds shares at visit 1, with the original endpoints fixed.
 
+    For a single follow-up there is no later endpoint. For two follow-ups use
+    both adjacent directions. Keep the original result if no allocation is
+    feasible, and surface those profiles for review.
+    """
+    if len(clones) <= 1:
+        return dict(proportions)
+    bounds = {}
+    adjusted = {}
     for clone in clones:
-        if midpoint_state(clone) != "stable":
-            continue
+        key = clone["clone_id"]
+        endpoint = final[key] if final is not None else None
+        low, high = _visit_bounds(clone, start[key], endpoint)
+        bounds[key] = (low, high)
+        adjusted[key] = min(high, max(low, round(proportions[key] * 100)))
 
-        clone_id = clone["clone_id"]
-        low, high = stable_band(start[clone_id])
+    # Redistribute the actual residual, respecting each recipient's capacity.
+    # An unconstrained clone is preferred, then the original priority and tie order.
+    def priority(clone):
+        key = clone["clone_id"]
+        rank = {"unknown": 0, "increasing": 1, "decreasing": 2, "stable": 3}
+        return rank.get(clone["states"][1], 0), -start[key], key
 
-        if adjusted[clone_id] < low:
-            need = round(low - adjusted[clone_id], 2)
-            for donor in donors_by_priority:
-                donor_id = donor["clone_id"]
-                if donor_id == clone_id or need <= 0:
-                    continue
-
-                floor = donor_floor(donor, start, final)
-                available = round(adjusted[donor_id] - floor, 2)
-                if available <= 0:
-                    continue
-
-                transfer = min(need, available)
-                transfer = math.floor(transfer * 100) / 100
-                if transfer <= 0:
-                    continue
-
-                adjusted[donor_id] = round(adjusted[donor_id] - transfer, 2)
-                adjusted[clone_id] = round(adjusted[clone_id] + transfer, 2)
-                need = round(need - transfer, 2)
-
-        elif adjusted[clone_id] > high:
-            excess = round(adjusted[clone_id] - high, 2)
-            recipients = [donor for donor in donors_by_priority if donor["clone_id"] != clone_id]
-            for recipient in recipients:
-                if excess <= 0:
-                    break
-                recipient_id = recipient["clone_id"]
-                adjusted[recipient_id] = round(adjusted[recipient_id] + 0.01, 2)
-                adjusted[clone_id] = round(adjusted[clone_id] - 0.01, 2)
-                excess = round(excess - 0.01, 2)
-
-    return adjusted
-
-
-def midpoint_buffer_clone(clones: list[dict], excluded_ids: set[str]) -> dict | None:
-    founding = next(
-        (
-            clone
-            for clone in clones
-            if clone["clone_type"] == "founding" and clone["clone_id"] not in excluded_ids
-        ),
-        None,
-    )
-    if founding is not None:
-        return founding
-
-    fallback_order = {"unknown": 0, "stable": 1, "increasing": 2, "decreasing": 3}
-    candidates = [clone for clone in clones if clone["clone_id"] not in excluded_ids]
-    if not candidates:
-        return None
-
-    return min(
-        candidates,
-        key=lambda clone: (
-            fallback_order.get(midpoint_state(clone), 4),
-            -clone["gene_count"],
-            clone["clone_id"],
-        ),
-    )
-
-
-def adjust_midpoint_decreasing_clones(
-    clones: list[dict],
-    proportions: dict[str, float],
-    start: dict[str, float],
-) -> dict[str, float]:
-    adjusted = dict(proportions)
-    for clone in clones:
-        if midpoint_state(clone) != "decreasing":
-            continue
-
-        clone_id = clone["clone_id"]
-        ceiling = round(start[clone_id], 2)
-        if adjusted[clone_id] <= ceiling:
-            continue
-
-        buffer_clone = midpoint_buffer_clone(clones, {clone_id})
-        if buffer_clone is None:
-            continue
-
-        buffer_id = buffer_clone["clone_id"]
-        excess = round(adjusted[clone_id] - ceiling, 2)
-        adjusted[clone_id] = ceiling
-        adjusted[buffer_id] = round(adjusted[buffer_id] + excess, 2)
-
-    return adjusted
+    residual = ROUNDING_UNITS - sum(adjusted.values())
+    for clone in sorted(clones, key=priority):
+        if not residual:
+            break
+        key = clone["clone_id"]
+        low, high = bounds[key]
+        transfer = max(low - adjusted[key], min(residual, high - adjusted[key]))
+        adjusted[key] += transfer
+        residual -= transfer
+    if residual or any(low > high for low, high in bounds.values()):
+        warnings.warn(f"{clones[0].get('patient_id', 'Patient')}: incompatible trends for "
+                      "fixed endpoints at visit 1. Retaining original shares for review.")
+        return dict(proportions)
+    return {key: value / 100 for key, value in adjusted.items()}
 
 
 def adjust_final_stable_clones(
@@ -535,8 +474,7 @@ def interpolate_midpoint_percentages(
 
     rounded = round_percentages(raw_values)
     midpoint = {clone["clone_id"]: value for clone, value in zip(clones, rounded)}
-    midpoint = adjust_midpoint_stable_clones(clones, midpoint, start, final)
-    return adjust_midpoint_decreasing_clones(clones, midpoint, start)
+    return adjust_midpoint_stable_clones(clones, midpoint, start, final)
 
 
 def proportions_for_patient(patient_id: str, clones: list[dict]) -> dict[str, list[float]]:
@@ -552,6 +490,7 @@ def proportions_for_patient(patient_id: str, clones: list[dict]) -> dict[str, li
     )
 
     if timepoint_count == 2:
+        final = adjust_midpoint_stable_clones(clones, final, start)
         return {
             clone["clone_id"]: [start[clone["clone_id"]], final[clone["clone_id"]]]
             for clone in clones
@@ -652,6 +591,8 @@ def validate_rows(rows: list[dict[str, str]]) -> None:
             value = row[f"{label}_vaf_pct"]
             if not date or not value:
                 continue
+            if not 0 <= float(value) <= 100:
+                raise ValueError(f"{patient_id}: invalid fraction {value} at {label}")
             grouped.setdefault((patient_id, label), []).append(float(value))
 
     for (patient_id, label), values in grouped.items():
@@ -674,10 +615,11 @@ def main() -> int:
         if not observations_path.exists():
             raise FileNotFoundError(f"Observations file not found: {observations_path}")
 
-        patients = load_patient_data(observations_path)
+        patients = load_patient_data(observations_path, legacy=args.legacy_infer_selection)
         patient_order = patient_order_from_observations(observations_path)
         clone_group_rows = build_clone_rows(patients, patient_order=patient_order)
-        clone_groups_path = observations_path.with_name(CLONE_GROUPS_DEFAULT_OUTPUT_NAME)
+        # Keep intermediate output beside a custom destination, away from the inputs.
+        clone_groups_path = (args.output or observations_path).with_name(CLONE_GROUPS_DEFAULT_OUTPUT_NAME)
         write_clone_group_rows(clone_groups_path, clone_group_rows)
     else:
         clone_groups_path = args.clone_groups or newest_clone_groups_csv(repo_root)

@@ -36,7 +36,7 @@ class Her2SeparationTest(unittest.TestCase):
                    ('positive', 'd1', TREND + 'HER2', 'increasing'),
                    ('negative', 'd0', IHC, 'Negative (qualifier value)'),
                    ('fish', 'd0', FISH, 'greater than 2.2'))
-        patients = clones.load_patient_data(self.path)
+        patients = clones.load_patient_data(self.path, legacy=True)
         self.assertIn('her2', clones.eligible_groups(patients['positive'], 'yes'))
         self.assertNotIn('her2', clones.eligible_groups(patients['negative'], 'yes'))
         self.assertIsNone(clones.baseline_date(patients['positive']))
@@ -54,7 +54,7 @@ class Her2SeparationTest(unittest.TestCase):
         fractions = {'p': {'d0': {'HER2': 100}, 'd1': {'HER2': 100}}}
         cache = {}
         kept, removed, _, _ = observations.transform_observations(
-            self.path, {}, {}, fractions, {}, {}, {}, {}, {}, {}, cache)
+            self.path, {}, {}, fractions, {}, {}, {}, {}, {}, {}, cache, {})
         self.assertEqual(kept, raw[:3])
         self.assertEqual(removed, raw[3:])
         self.assertFalse(cache)
@@ -66,7 +66,7 @@ class Her2SeparationTest(unittest.TestCase):
                    ('p', 'd3', TREND + 'HER2', 'stable'),
                    ('p', 'd4', TREND + 'PIK3CA', 'decreasing'))
         self.assertEqual(clones.patient_order_from_observations(self.path), ['other', 'p'])
-        row, = clones.build_clone_rows(clones.load_patient_data(self.path))
+        row, = clones.build_clone_rows(clones.load_patient_data(self.path, legacy=True))
         self.assertEqual(row['genes'], 'PIK3CA')
         self.assertEqual(row['timepoint_dates'], 'd2;d4')
         self.assertEqual(observations.load_latest_gene_trends(self.path),
@@ -76,7 +76,7 @@ class Her2SeparationTest(unittest.TestCase):
         self.write(('p', 'd0', ASSESSMENT, 'ERBB2 mutation positive'),
                    ('p', 'd1', TREND + 'ERBB2', 'stable'),
                    ('p', 'd2', TREND + 'HER2', 'increasing'))
-        row, = clones.build_clone_rows(clones.load_patient_data(self.path))
+        row, = clones.build_clone_rows(clones.load_patient_data(self.path, legacy=True))
         self.assertEqual(row['genes'], 'ERBB2')
         self.assertEqual(row['timepoint_dates'], 'd0;d1')
         self.assertEqual(observations.load_latest_gene_trends(self.path),
@@ -85,7 +85,7 @@ class Her2SeparationTest(unittest.TestCase):
     def test_old_derived_files_must_be_rebuilt(self):
         self.path.write_text('patient_id,clone_id,genes\np,clone_1,PIK3CA;HER2\n')
         with self.assertRaisesRegex(ValueError, 'Rebuild clone groups'):
-            observations.load_clone_vaf_map(self.path, 5)
+            observations.load_clone_vaf_map(self.path, 5, {})
         with self.assertRaisesRegex(ValueError, 'Rebuild clone groups'):
             load_clone_groups(self.path)
 
@@ -101,7 +101,7 @@ class Her2SeparationTest(unittest.TestCase):
                            ('p', 'd1', clones.RESPONSE_DESCRIPTION, outcome),
                            ('p', 'd1', TREND + first, trend),
                            ('p', 'd1', TREND + 'PIK3CA', trend))
-                patients = clones.load_patient_data(self.path)
+                patients = clones.load_patient_data(self.path, legacy=True)
                 self.assertEqual(clones.infer_random_driver_genes(patients['p'], ['d1']),
                                  {'PIK3CA', 'BRCA2'})
                 genes = [g for row in clones.build_clone_rows(patients) for g in row['genes'].split(';')]
@@ -113,7 +113,7 @@ class Her2SeparationTest(unittest.TestCase):
                    ('p', 'd0', ASSESSMENT, 'PIK3CA mutation positive'),
                    ('p', 'd0', ASSESSMENT, 'BRCA2 mutation positive'),
                    ('p', 'd1', clones.RESPONSE_DESCRIPTION, clones.WORSENING_VALUE))
-        patient = clones.load_patient_data(self.path)['p']
+        patient = clones.load_patient_data(self.path, legacy=True)['p']
         self.assertEqual(clones.infer_random_driver_genes(patient, ['d1']), {'BRCA2'})
 
     def test_prior_resistance_group_can_leave_only_one_her2_slot(self):
@@ -123,7 +123,7 @@ class Her2SeparationTest(unittest.TestCase):
                    *(('p', 'd0', ASSESSMENT, gene + ' mutation positive')
                      for gene in ['TP53', 'CHEK2', 'PTEN', 'PIK3CA']),
                    ('p', 'd1', clones.RESPONSE_DESCRIPTION, clones.WORSENING_VALUE))
-        patient = clones.load_patient_data(self.path)['p']
+        patient = clones.load_patient_data(self.path, legacy=True)['p']
         remaining = clones.infer_random_driver_genes(patient, ['d1'])
         self.assertEqual(remaining & {'PTEN', 'PIK3CA'}, {'PIK3CA'})
 
@@ -132,5 +132,5 @@ class Her2SeparationTest(unittest.TestCase):
         self.write(('p', 'd0', IHC, POSITIVE),
                    *(('p', 'd0', ASSESSMENT, gene + ' mutation positive') for gene in genes),
                    *(('p', 'd1', TREND + gene, 'decreasing') for gene in genes))
-        rows = clones.build_clone_rows(clones.load_patient_data(self.path))
+        rows = clones.build_clone_rows(clones.load_patient_data(self.path, legacy=True))
         self.assertCountEqual([g for row in rows for g in row['genes'].split(';')], genes)

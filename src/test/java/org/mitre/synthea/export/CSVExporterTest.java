@@ -27,7 +27,8 @@ public class CSVExporterTest {
 
   private static File exportDir;
 
-  private static final int NUMBER_OF_FILES = 19;
+  // Includes the breast_cancer_gene_selection.csv companion to observations.csv.
+  private static final int NUMBER_OF_FILES = 20;
 
   /**
    * Global setup for export tests.

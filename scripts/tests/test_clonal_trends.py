@@ -276,16 +276,16 @@ class ReportingTest(unittest.TestCase):
     def setUp(self):
         self.patient = {
             "selections": {"TP53": Selection("treatment_related", "chemo", "resistance", "1"),
-                           "PIK3CA": Selection("general"), "MCL1": Selection("general")},
+                           "PIK3CA": Selection("general"), "KMT2C": Selection("general")},
             "gene_trends": {"TP53": {"d1": "increasing", "d2": "increasing"}},
         }
         self.times = {
-            "d0": [(["PIK3CA"], 94.97), (["TP53"], 2.31), (["MCL1"], 2.72)],
-            "d1": [(["PIK3CA"], 82.68), (["TP53"], 14.30), (["MCL1"], 3.02)],
-            "d2": [(["PIK3CA"], 26.67), (["TP53"], 14.67), (["MCL1"], 58.66)],
+            "d0": [(["PIK3CA"], 94.97), (["TP53"], 2.31), (["KMT2C"], 2.72)],
+            "d1": [(["PIK3CA"], 82.68), (["TP53"], 14.30), (["KMT2C"], 3.02)],
+            "d2": [(["PIK3CA"], 26.67), (["TP53"], 14.67), (["KMT2C"], 58.66)],
         }
         self.reported = {"d0": {"PIK3CA": 100}, "d1": {"PIK3CA": 84.19, "TP53": 15.81},
-                         "d2": {"PIK3CA": 26.67, "TP53": 14.67, "MCL1": 58.66}}
+                         "d2": {"PIK3CA": 26.67, "TP53": 14.67, "KMT2C": 58.66}}
 
     def test_equal_redistribution_must_not_reverse_a_visible_increase(self):
         stats = Counter()
@@ -316,8 +316,8 @@ class ReportingTest(unittest.TestCase):
 
     def test_transfer_cannot_break_another_general_genes_response(self):
         self.patient["gene_trends"]["PIK3CA"] = {"d1": "decreasing", "d2": "decreasing"}
-        self.times["d0"] = [(["PIK3CA"], 84.5), (["TP53"], 1), (["MCL1"], 14.5)]
-        self.reported["d0"] = {"PIK3CA": 85, "MCL1": 15}
+        self.times["d0"] = [(["PIK3CA"], 84.5), (["TP53"], 1), (["KMT2C"], 14.5)]
+        self.reported["d0"] = {"PIK3CA": 85, "KMT2C": 15}
         stats = Counter()
         variants.protect_visible_trends(self.patient, self.times, self.reported, stats)
         self.assertEqual(self.reported["d1"]["PIK3CA"], 84.19)
@@ -352,10 +352,10 @@ class ReportingTest(unittest.TestCase):
 
     def test_stable_clone_keeps_its_band_when_another_clone_crosses_threshold(self):
         self.patient["gene_trends"]["TP53"] = {"d1": "stable"}
-        times = {"d0": [(["PIK3CA"], 59.33), (["TP53"], 38.78), (["MCL1"], 1.89)],
-                 "d1": [(["PIK3CA"], 14.96), (["TP53"], 35.68), (["MCL1"], 49.36)]}
+        times = {"d0": [(["PIK3CA"], 59.33), (["TP53"], 38.78), (["KMT2C"], 1.89)],
+                 "d1": [(["PIK3CA"], 14.96), (["TP53"], 35.68), (["KMT2C"], 49.36)]}
         visible = {"d0": {"PIK3CA": 60.27, "TP53": 39.73},
-                   "d1": {"PIK3CA": 14.96, "TP53": 35.68, "MCL1": 49.36}}
+                   "d1": {"PIK3CA": 14.96, "TP53": 35.68, "KMT2C": 49.36}}
         variants.protect_visible_trends(self.patient, times, visible, Counter())
         self.assertEqual(visible["d0"], {"PIK3CA": 61.22, "TP53": 38.78})
         self.assertEqual(visible["d1"]["TP53"], 35.68)

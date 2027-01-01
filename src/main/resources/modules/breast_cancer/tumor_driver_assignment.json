@@ -3297,122 +3297,6 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Treatment_Driver_Count"
     },
-    "Check_CDKN2A_CDK1": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "has_gene_CDKN2A",
-            "operator": "==",
-            "value": true
-          },
-          "transition": "CDK46_Draw_1"
-        },
-        {
-          "transition": "Set_CDKN2A_CDK"
-        }
-      ]
-    },
-    "Check_CDKN2A_CDK2": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "has_gene_CDKN2A",
-            "operator": "==",
-            "value": true
-          },
-          "transition": "CDK46_Draw_2"
-        },
-        {
-          "transition": "Set_CDKN2A_CDK"
-        }
-      ]
-    },
-    "Set_CDKN2A_CDK": {
-      "type": "SetAttribute",
-      "attribute": "has_gene_CDKN2A",
-      "value": true,
-      "direct_transition": "Record_CDKN2A_CDK"
-    },
-    "Record_CDKN2A_CDK": {
-      "type": "Observation",
-      "category": "laboratory",
-      "unit": "",
-      "codes": [
-        {
-          "system": "LOINC",
-          "code": "69548-6",
-          "display": "Genetic variant assessment"
-        }
-      ],
-      "value_code": {
-        "system": "SNOMED-CT",
-        "code": "10828004",
-        "display": "CDKN2A mutation positive"
-      },
-      "direct_transition": "Increment_Treatment_Driver_Count"
-    },
-    "Check_CCND1_CDK1": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "has_gene_CCND1",
-            "operator": "==",
-            "value": true
-          },
-          "transition": "CDK46_Draw_1"
-        },
-        {
-          "transition": "Set_CCND1_CDK"
-        }
-      ]
-    },
-    "Check_CCND1_CDK2": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "has_gene_CCND1",
-            "operator": "==",
-            "value": true
-          },
-          "transition": "CDK46_Draw_2"
-        },
-        {
-          "transition": "Set_CCND1_CDK"
-        }
-      ]
-    },
-    "Set_CCND1_CDK": {
-      "type": "SetAttribute",
-      "attribute": "has_gene_CCND1",
-      "value": true,
-      "direct_transition": "Record_CCND1_CDK"
-    },
-    "Record_CCND1_CDK": {
-      "type": "Observation",
-      "category": "laboratory",
-      "unit": "",
-      "codes": [
-        {
-          "system": "LOINC",
-          "code": "69548-6",
-          "display": "Genetic variant assessment"
-        }
-      ],
-      "value_code": {
-        "system": "SNOMED-CT",
-        "code": "10828004",
-        "display": "CCND1 mutation positive"
-      },
-      "direct_transition": "Increment_Treatment_Driver_Count"
-    },
     "Check_PGR_CDK1": {
       "type": "Simple",
       "conditional_transition": [
@@ -4383,107 +4267,107 @@
       "distributed_transition": [
         {
           "transition": "Check_TP53",
-          "distribution": 0.138328530259366
+          "distribution": 0.25136612021857924
         },
         {
           "transition": "Check_PIK3CA",
-          "distribution": 0.1152737752161384
-        },
-        {
-          "transition": "Check_ARID1A",
-          "distribution": 0.0518731988472623
-        },
-        {
-          "transition": "Check_CCND1",
-          "distribution": 0.0518731988472623
-        },
-        {
-          "transition": "Check_PTEN",
-          "distribution": 0.0518731988472623
-        },
-        {
-          "transition": "Check_YWHAZ",
-          "distribution": 0.0461095100864554
-        },
-        {
-          "transition": "Check_MYC",
-          "distribution": 0.0432276657060519
+          "distribution": 0.18032786885245902
         },
         {
           "transition": "Check_GATA3",
-          "distribution": 0.0432276657060519
-        },
-        {
-          "transition": "Check_ZNF703",
-          "distribution": 0.0432276657060519
-        },
-        {
-          "transition": "Check_MAP2K4",
-          "distribution": 0.037463976945245
-        },
-        {
-          "transition": "Check_RB1",
-          "distribution": 0.037463976945245
+          "distribution": 0.08196721311475409
         },
         {
           "transition": "Check_MAP3K1",
-          "distribution": 0.037463976945245
+          "distribution": 0.06557377049180328
         },
         {
-          "transition": "Check_PARK2",
-          "distribution": 0.0345821325648416
-        },
-        {
-          "transition": "Check_BRCA2",
-          "distribution": 0.0345821325648416
-        },
-        {
-          "transition": "Check_NCOR1",
-          "distribution": 0.0230547550432276
+          "transition": "Check_PTEN",
+          "distribution": 0.04918032786885246
         },
         {
           "transition": "Check_CDH1",
-          "distribution": 0.0230547550432276
-        },
-        {
-          "transition": "Check_PRKCI",
-          "distribution": 0.0201729106628242
-        },
-        {
-          "transition": "Check_KMT2C",
-          "distribution": 0.0201729106628242
-        },
-        {
-          "transition": "Check_LINC00290",
-          "distribution": 0.0201729106628242
-        },
-        {
-          "transition": "Check_MCL1",
-          "distribution": 0.0201729106628242
+          "distribution": 0.04371584699453552
         },
         {
           "transition": "Check_CBFB",
-          "distribution": 0.0201729106628242
+          "distribution": 0.03825136612021858
         },
         {
-          "transition": "Check_FOXQ1",
-          "distribution": 0.0172910662824207
-        },
-        {
-          "transition": "Check_NF1",
-          "distribution": 0.0172910662824207
-        },
-        {
-          "transition": "Check_MECOM",
-          "distribution": 0.0172910662824207
+          "transition": "Check_KMT2C",
+          "distribution": 0.03278688524590164
         },
         {
           "transition": "Check_NOTCH2",
-          "distribution": 0.0172910662824207
+          "distribution": 0.03278688524590164
         },
         {
-          "transition": "Check_CDKN2A",
-          "distribution": 0.0172910662824207
+          "transition": "Check_RB1",
+          "distribution": 0.02185792349726776
+        },
+        {
+          "transition": "Check_SF3B1",
+          "distribution": 0.02185792349726776
+        },
+        {
+          "transition": "Check_NCOR1",
+          "distribution": 0.02185792349726776
+        },
+        {
+          "transition": "Check_AKT1",
+          "distribution": 0.02185792349726776
+        },
+        {
+          "transition": "Check_NF1",
+          "distribution": 0.01639344262295082
+        },
+        {
+          "transition": "Check_MAP2K4",
+          "distribution": 0.01639344262295082
+        },
+        {
+          "transition": "Check_TBX3",
+          "distribution": 0.01639344262295082
+        },
+        {
+          "transition": "Check_FOXA1",
+          "distribution": 0.01092896174863388
+        },
+        {
+          "transition": "Check_ARHGAP35",
+          "distribution": 0.01092896174863388
+        },
+        {
+          "transition": "Check_KDM5C",
+          "distribution": 0.01092896174863388
+        },
+        {
+          "transition": "Check_PIK3R1",
+          "distribution": 0.01092896174863388
+        },
+        {
+          "transition": "Check_BRCA2",
+          "distribution": 0.01092896174863388
+        },
+        {
+          "transition": "Check_CBLB",
+          "distribution": 0.01092896174863388
+        },
+        {
+          "transition": "Check_ARID1A",
+          "distribution": 0.00546448087431694
+        },
+        {
+          "transition": "Check_SMAD4",
+          "distribution": 0.00546448087431694
+        },
+        {
+          "transition": "Check_KMT2D",
+          "distribution": 0.00546448087431694
+        },
+        {
+          "transition": "Check_PBRM1",
+          "distribution": 0.00546448087431694
         }
       ]
     },
@@ -4710,30 +4594,30 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_CCND1": {
+    "Check_AKT1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_CCND1",
+            "attribute": "has_gene_AKT1",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_CCND1"
+          "transition": "Set_AKT1"
         }
       ]
     },
-    "Set_CCND1": {
+    "Set_AKT1": {
       "type": "SetAttribute",
-      "attribute": "has_gene_CCND1",
+      "attribute": "has_gene_AKT1",
       "value": true,
-      "direct_transition": "Record_CCND1"
+      "direct_transition": "Record_AKT1"
     },
-    "Record_CCND1": {
+    "Record_AKT1": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -4747,13 +4631,13 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "CCND1 mutation positive"
+        "display": "AKT1 mutation positive"
       },
-      "direct_transition": "Save_Selection_CCND1"
+      "direct_transition": "Save_Selection_AKT1"
     },
-    "Save_Selection_CCND1": {
+    "Save_Selection_AKT1": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_CCND1",
+      "attribute": "driver_selection_AKT1",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
@@ -4824,30 +4708,30 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_YWHAZ": {
+    "Check_FOXA1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_YWHAZ",
+            "attribute": "has_gene_FOXA1",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_YWHAZ"
+          "transition": "Set_FOXA1"
         }
       ]
     },
-    "Set_YWHAZ": {
+    "Set_FOXA1": {
       "type": "SetAttribute",
-      "attribute": "has_gene_YWHAZ",
+      "attribute": "has_gene_FOXA1",
       "value": true,
-      "direct_transition": "Record_YWHAZ"
+      "direct_transition": "Record_FOXA1"
     },
-    "Record_YWHAZ": {
+    "Record_FOXA1": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -4861,40 +4745,40 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "YWHAZ mutation positive"
+        "display": "FOXA1 mutation positive"
       },
-      "direct_transition": "Save_Selection_YWHAZ"
+      "direct_transition": "Save_Selection_FOXA1"
     },
-    "Save_Selection_YWHAZ": {
+    "Save_Selection_FOXA1": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_YWHAZ",
+      "attribute": "driver_selection_FOXA1",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_MYC": {
+    "Check_SF3B1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_MYC",
+            "attribute": "has_gene_SF3B1",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_MYC"
+          "transition": "Set_SF3B1"
         }
       ]
     },
-    "Set_MYC": {
+    "Set_SF3B1": {
       "type": "SetAttribute",
-      "attribute": "has_gene_MYC",
+      "attribute": "has_gene_SF3B1",
       "value": true,
-      "direct_transition": "Record_MYC"
+      "direct_transition": "Record_SF3B1"
     },
-    "Record_MYC": {
+    "Record_SF3B1": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -4908,13 +4792,13 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "MYC mutation positive"
+        "display": "SF3B1 mutation positive"
       },
-      "direct_transition": "Save_Selection_MYC"
+      "direct_transition": "Save_Selection_SF3B1"
     },
-    "Save_Selection_MYC": {
+    "Save_Selection_SF3B1": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_MYC",
+      "attribute": "driver_selection_SF3B1",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
@@ -4965,30 +4849,30 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_ZNF703": {
+    "Check_TBX3": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_ZNF703",
+            "attribute": "has_gene_TBX3",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_ZNF703"
+          "transition": "Set_TBX3"
         }
       ]
     },
-    "Set_ZNF703": {
+    "Set_TBX3": {
       "type": "SetAttribute",
-      "attribute": "has_gene_ZNF703",
+      "attribute": "has_gene_TBX3",
       "value": true,
-      "direct_transition": "Record_ZNF703"
+      "direct_transition": "Record_TBX3"
     },
-    "Record_ZNF703": {
+    "Record_TBX3": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -5002,13 +4886,13 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "ZNF703 mutation positive"
+        "display": "TBX3 mutation positive"
       },
-      "direct_transition": "Save_Selection_ZNF703"
+      "direct_transition": "Save_Selection_TBX3"
     },
-    "Save_Selection_ZNF703": {
+    "Save_Selection_TBX3": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_ZNF703",
+      "attribute": "driver_selection_TBX3",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
@@ -5179,30 +5063,30 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_PARK2": {
+    "Check_ARHGAP35": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_PARK2",
+            "attribute": "has_gene_ARHGAP35",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_PARK2"
+          "transition": "Set_ARHGAP35"
         }
       ]
     },
-    "Set_PARK2": {
+    "Set_ARHGAP35": {
       "type": "SetAttribute",
-      "attribute": "has_gene_PARK2",
+      "attribute": "has_gene_ARHGAP35",
       "value": true,
-      "direct_transition": "Record_PARK2"
+      "direct_transition": "Record_ARHGAP35"
     },
-    "Record_PARK2": {
+    "Record_ARHGAP35": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -5216,13 +5100,13 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "PARK2 mutation positive"
+        "display": "ARHGAP35 mutation positive"
       },
-      "direct_transition": "Save_Selection_PARK2"
+      "direct_transition": "Save_Selection_ARHGAP35"
     },
-    "Save_Selection_PARK2": {
+    "Save_Selection_ARHGAP35": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_PARK2",
+      "attribute": "driver_selection_ARHGAP35",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
@@ -5367,30 +5251,30 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_PRKCI": {
+    "Check_CBLB": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_PRKCI",
+            "attribute": "has_gene_CBLB",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_PRKCI"
+          "transition": "Set_CBLB"
         }
       ]
     },
-    "Set_PRKCI": {
+    "Set_CBLB": {
       "type": "SetAttribute",
-      "attribute": "has_gene_PRKCI",
+      "attribute": "has_gene_CBLB",
       "value": true,
-      "direct_transition": "Record_PRKCI"
+      "direct_transition": "Record_CBLB"
     },
-    "Record_PRKCI": {
+    "Record_CBLB": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -5404,13 +5288,13 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "PRKCI mutation positive"
+        "display": "CBLB mutation positive"
       },
-      "direct_transition": "Save_Selection_PRKCI"
+      "direct_transition": "Save_Selection_CBLB"
     },
-    "Save_Selection_PRKCI": {
+    "Save_Selection_CBLB": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_PRKCI",
+      "attribute": "driver_selection_CBLB",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
@@ -5461,30 +5345,30 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_LINC00290": {
+    "Check_KDM5C": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_LINC00290",
+            "attribute": "has_gene_KDM5C",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_LINC00290"
+          "transition": "Set_KDM5C"
         }
       ]
     },
-    "Set_LINC00290": {
+    "Set_KDM5C": {
       "type": "SetAttribute",
-      "attribute": "has_gene_LINC00290",
+      "attribute": "has_gene_KDM5C",
       "value": true,
-      "direct_transition": "Record_LINC00290"
+      "direct_transition": "Record_KDM5C"
     },
-    "Record_LINC00290": {
+    "Record_KDM5C": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -5498,40 +5382,40 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "LINC00290 mutation positive"
+        "display": "KDM5C mutation positive"
       },
-      "direct_transition": "Save_Selection_LINC00290"
+      "direct_transition": "Save_Selection_KDM5C"
     },
-    "Save_Selection_LINC00290": {
+    "Save_Selection_KDM5C": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_LINC00290",
+      "attribute": "driver_selection_KDM5C",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_MCL1": {
+    "Check_PIK3R1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_MCL1",
+            "attribute": "has_gene_PIK3R1",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_MCL1"
+          "transition": "Set_PIK3R1"
         }
       ]
     },
-    "Set_MCL1": {
+    "Set_PIK3R1": {
       "type": "SetAttribute",
-      "attribute": "has_gene_MCL1",
+      "attribute": "has_gene_PIK3R1",
       "value": true,
-      "direct_transition": "Record_MCL1"
+      "direct_transition": "Record_PIK3R1"
     },
-    "Record_MCL1": {
+    "Record_PIK3R1": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -5545,13 +5429,13 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "MCL1 mutation positive"
+        "display": "PIK3R1 mutation positive"
       },
-      "direct_transition": "Save_Selection_MCL1"
+      "direct_transition": "Save_Selection_PIK3R1"
     },
-    "Save_Selection_MCL1": {
+    "Save_Selection_PIK3R1": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_MCL1",
+      "attribute": "driver_selection_PIK3R1",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
@@ -5602,30 +5486,30 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_FOXQ1": {
+    "Check_SMAD4": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_FOXQ1",
+            "attribute": "has_gene_SMAD4",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_FOXQ1"
+          "transition": "Set_SMAD4"
         }
       ]
     },
-    "Set_FOXQ1": {
+    "Set_SMAD4": {
       "type": "SetAttribute",
-      "attribute": "has_gene_FOXQ1",
+      "attribute": "has_gene_SMAD4",
       "value": true,
-      "direct_transition": "Record_FOXQ1"
+      "direct_transition": "Record_SMAD4"
     },
-    "Record_FOXQ1": {
+    "Record_SMAD4": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -5639,13 +5523,13 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "FOXQ1 mutation positive"
+        "display": "SMAD4 mutation positive"
       },
-      "direct_transition": "Save_Selection_FOXQ1"
+      "direct_transition": "Save_Selection_SMAD4"
     },
-    "Save_Selection_FOXQ1": {
+    "Save_Selection_SMAD4": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_FOXQ1",
+      "attribute": "driver_selection_SMAD4",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
@@ -5727,30 +5611,30 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_MECOM": {
+    "Check_KMT2D": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_MECOM",
+            "attribute": "has_gene_KMT2D",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_MECOM"
+          "transition": "Set_KMT2D"
         }
       ]
     },
-    "Set_MECOM": {
+    "Set_KMT2D": {
       "type": "SetAttribute",
-      "attribute": "has_gene_MECOM",
+      "attribute": "has_gene_KMT2D",
       "value": true,
-      "direct_transition": "Record_MECOM"
+      "direct_transition": "Record_KMT2D"
     },
-    "Record_MECOM": {
+    "Record_KMT2D": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -5764,13 +5648,13 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "MECOM mutation positive"
+        "display": "KMT2D mutation positive"
       },
-      "direct_transition": "Save_Selection_MECOM"
+      "direct_transition": "Save_Selection_KMT2D"
     },
-    "Save_Selection_MECOM": {
+    "Save_Selection_KMT2D": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_MECOM",
+      "attribute": "driver_selection_KMT2D",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
@@ -5821,30 +5705,30 @@
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },
-    "Check_CDKN2A": {
+    "Check_PBRM1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_CDKN2A",
+            "attribute": "has_gene_PBRM1",
             "operator": "==",
             "value": true
           },
           "transition": "Select_Driver_Gene"
         },
         {
-          "transition": "Set_CDKN2A"
+          "transition": "Set_PBRM1"
         }
       ]
     },
-    "Set_CDKN2A": {
+    "Set_PBRM1": {
       "type": "SetAttribute",
-      "attribute": "has_gene_CDKN2A",
+      "attribute": "has_gene_PBRM1",
       "value": true,
-      "direct_transition": "Record_CDKN2A"
+      "direct_transition": "Record_PBRM1"
     },
-    "Record_CDKN2A": {
+    "Record_PBRM1": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -5858,13 +5742,13 @@
       "value_code": {
         "system": "SNOMED-CT",
         "code": "10828004",
-        "display": "CDKN2A mutation positive"
+        "display": "PBRM1 mutation positive"
       },
-      "direct_transition": "Save_Selection_CDKN2A"
+      "direct_transition": "Save_Selection_PBRM1"
     },
-    "Save_Selection_CDKN2A": {
+    "Save_Selection_PBRM1": {
       "type": "SetAttribute",
-      "attribute": "driver_selection_CDKN2A",
+      "attribute": "driver_selection_PBRM1",
       "value_attribute": "current_driver_draw",
       "direct_transition": "Increment_Assigned_Driver_Count"
     },

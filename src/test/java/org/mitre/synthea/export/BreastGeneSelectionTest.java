@@ -93,8 +93,15 @@ public class BreastGeneSelectionTest {
     person.attributes.put(Person.BIRTHDATE, BASE);
     person.coverage.setPlanToNoInsurance(BASE);
     person.record.encounterStart(BASE, EncounterType.AMBULATORY);
-    String[] genes = {"PIK3CA", "GATA3", "MAP3K1", "MAP2K4"};
+    String[] genes = {"PIK3CA", "GATA3", "MAP3K1", "MAP2K4", "AKT1"};
     for (String gene : genes) {
+      person.attributes.put("has_gene_" + gene, true);
+      person.attributes.put("driver_selection_" + gene, "general");
+    }
+    // These genes have no treatment association, so their trend is never directional.
+    String[] neutral = {"PBRM1", "SF3B1", "FOXA1", "TBX3", "ARHGAP35", "CBLB", "KDM5C", "PIK3R1",
+        "SMAD4", "KMT2D"};
+    for (String gene : neutral) {
       person.attributes.put("has_gene_" + gene, true);
       person.attributes.put("driver_selection_" + gene, "general");
     }
@@ -109,11 +116,15 @@ public class BreastGeneSelectionTest {
     for (String gene : genes) {
       assertEquals("decreasing", person.attributes.get("clone_trend_" + gene));
     }
+    for (String gene : neutral) {
+      assertEquals(gene, "unknown", person.attributes.get("clone_trend_" + gene));
+    }
     person.attributes.remove("ER_medication");
     person.attributes.put("HER2_medication", "given");
     trace(response, person, entry, BASE + 2 * MONTH);
     assertEquals("increasing", person.attributes.get("clone_trend_PIK3CA"));
     assertEquals("unknown", person.attributes.get("clone_trend_GATA3"));
+    assertEquals("unknown", person.attributes.get("clone_trend_AKT1"));
     assertEquals("general", person.attributes.get("driver_selection_PIK3CA"));
   }
 

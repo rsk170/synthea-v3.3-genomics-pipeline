@@ -77,21 +77,11 @@
     "Clear_Trend_CBFB": {
       "type": "SetAttribute",
       "attribute": "clone_trend_CBFB",
-      "direct_transition": "Clear_Trend_CCND1"
-    },
-    "Clear_Trend_CCND1": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CCND1",
       "direct_transition": "Clear_Trend_CDH1"
     },
     "Clear_Trend_CDH1": {
       "type": "SetAttribute",
       "attribute": "clone_trend_CDH1",
-      "direct_transition": "Clear_Trend_CDKN2A"
-    },
-    "Clear_Trend_CDKN2A": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CDKN2A",
       "direct_transition": "Clear_Trend_CHEK2"
     },
     "Clear_Trend_CHEK2": {
@@ -122,11 +112,11 @@
     "Clear_Trend_FCGR2A": {
       "type": "SetAttribute",
       "attribute": "clone_trend_FCGR2A",
-      "direct_transition": "Clear_Trend_FOXQ1"
+      "direct_transition": "Clear_Trend_SMAD4"
     },
-    "Clear_Trend_FOXQ1": {
+    "Clear_Trend_SMAD4": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_FOXQ1",
+      "attribute": "clone_trend_SMAD4",
       "direct_transition": "Clear_Trend_GATA3"
     },
     "Clear_Trend_GATA3": {
@@ -137,11 +127,16 @@
     "Clear_Trend_KMT2C": {
       "type": "SetAttribute",
       "attribute": "clone_trend_KMT2C",
-      "direct_transition": "Clear_Trend_LINC00290"
+      "direct_transition": "Clear_Trend_PBRM1"
     },
-    "Clear_Trend_LINC00290": {
+    "Clear_Trend_PBRM1": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_LINC00290",
+      "attribute": "clone_trend_PBRM1",
+      "direct_transition": "Clear_Trend_KDM5C"
+    },
+    "Clear_Trend_KDM5C": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_KDM5C",
       "direct_transition": "Clear_Trend_MAP2K4"
     },
     "Clear_Trend_MAP2K4": {
@@ -152,21 +147,21 @@
     "Clear_Trend_MAP3K1": {
       "type": "SetAttribute",
       "attribute": "clone_trend_MAP3K1",
-      "direct_transition": "Clear_Trend_MCL1"
+      "direct_transition": "Clear_Trend_PIK3R1"
     },
-    "Clear_Trend_MCL1": {
+    "Clear_Trend_PIK3R1": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_MCL1",
-      "direct_transition": "Clear_Trend_MECOM"
+      "attribute": "clone_trend_PIK3R1",
+      "direct_transition": "Clear_Trend_KMT2D"
     },
-    "Clear_Trend_MECOM": {
+    "Clear_Trend_KMT2D": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_MECOM",
-      "direct_transition": "Clear_Trend_MYC"
+      "attribute": "clone_trend_KMT2D",
+      "direct_transition": "Clear_Trend_SF3B1"
     },
-    "Clear_Trend_MYC": {
+    "Clear_Trend_SF3B1": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_MYC",
+      "attribute": "clone_trend_SF3B1",
       "direct_transition": "Clear_Trend_NCOR1"
     },
     "Clear_Trend_NCOR1": {
@@ -182,21 +177,21 @@
     "Clear_Trend_NOTCH2": {
       "type": "SetAttribute",
       "attribute": "clone_trend_NOTCH2",
-      "direct_transition": "Clear_Trend_PARK2"
+      "direct_transition": "Clear_Trend_ARHGAP35"
     },
-    "Clear_Trend_PARK2": {
+    "Clear_Trend_ARHGAP35": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_PARK2",
+      "attribute": "clone_trend_ARHGAP35",
       "direct_transition": "Clear_Trend_PIK3CA"
     },
     "Clear_Trend_PIK3CA": {
       "type": "SetAttribute",
       "attribute": "clone_trend_PIK3CA",
-      "direct_transition": "Clear_Trend_PRKCI"
+      "direct_transition": "Clear_Trend_CBLB"
     },
-    "Clear_Trend_PRKCI": {
+    "Clear_Trend_CBLB": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_PRKCI",
+      "attribute": "clone_trend_CBLB",
       "direct_transition": "Clear_Trend_PTEN"
     },
     "Clear_Trend_PTEN": {
@@ -222,16 +217,16 @@
     "Clear_Trend_TP53": {
       "type": "SetAttribute",
       "attribute": "clone_trend_TP53",
-      "direct_transition": "Clear_Trend_YWHAZ"
+      "direct_transition": "Clear_Trend_FOXA1"
     },
-    "Clear_Trend_YWHAZ": {
+    "Clear_Trend_FOXA1": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_YWHAZ",
-      "direct_transition": "Clear_Trend_ZNF703"
+      "attribute": "clone_trend_FOXA1",
+      "direct_transition": "Clear_Trend_TBX3"
     },
-    "Clear_Trend_ZNF703": {
+    "Clear_Trend_TBX3": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_ZNF703",
+      "attribute": "clone_trend_TBX3",
       "direct_transition": "Chemo_Response_Gate"
     },
     "Chemo_Response_Gate": {
@@ -922,59 +917,13 @@
           "transition": "Set_Trend_ESR1_Decreasing_CDK46"
         },
         {
-          "transition": "CDK46_CDKN2A"
+          "transition": "CDK46_PGR"
         }
       ]
     },
     "Set_Trend_ESR1_Decreasing_CDK46": {
       "type": "SetAttribute",
       "attribute": "clone_trend_ESR1",
-      "value": "decreasing",
-      "direct_transition": "CDK46_CDKN2A"
-    },
-    "CDK46_CDKN2A": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "has_gene_CDKN2A",
-            "operator": "==",
-            "value": true
-          },
-          "transition": "Set_Trend_CDKN2A_Decreasing_CDK46"
-        },
-        {
-          "transition": "CDK46_CCND1"
-        }
-      ]
-    },
-    "Set_Trend_CDKN2A_Decreasing_CDK46": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CDKN2A",
-      "value": "decreasing",
-      "direct_transition": "CDK46_CCND1"
-    },
-    "CDK46_CCND1": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "has_gene_CCND1",
-            "operator": "==",
-            "value": true
-          },
-          "transition": "Set_Trend_CCND1_Decreasing_CDK46"
-        },
-        {
-          "transition": "CDK46_PGR"
-        }
-      ]
-    },
-    "Set_Trend_CCND1_Decreasing_CDK46": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CCND1",
       "value": "decreasing",
       "direct_transition": "CDK46_PGR"
     },
@@ -1769,79 +1718,13 @@
           "transition": "Set_Trend_MET_Stable"
         },
         {
-          "transition": "Stable_Treatment_CDKN2A"
+          "transition": "Stable_Treatment_NRAS"
         }
       ]
     },
     "Set_Trend_MET_Stable": {
       "type": "SetAttribute",
       "attribute": "clone_trend_MET",
-      "value": "stable",
-      "direct_transition": "Stable_Treatment_CDKN2A"
-    },
-    "Stable_Treatment_CDKN2A": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "has_gene_CDKN2A",
-                "operator": "==",
-                "value": true
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_CDKN2A",
-                "operator": "is nil"
-              }
-            ]
-          },
-          "transition": "Set_Trend_CDKN2A_Stable"
-        },
-        {
-          "transition": "Stable_Treatment_CCND1"
-        }
-      ]
-    },
-    "Set_Trend_CDKN2A_Stable": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CDKN2A",
-      "value": "stable",
-      "direct_transition": "Stable_Treatment_CCND1"
-    },
-    "Stable_Treatment_CCND1": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "has_gene_CCND1",
-                "operator": "==",
-                "value": true
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_CCND1",
-                "operator": "is nil"
-              }
-            ]
-          },
-          "transition": "Set_Trend_CCND1_Stable"
-        },
-        {
-          "transition": "Stable_Treatment_NRAS"
-        }
-      ]
-    },
-    "Set_Trend_CCND1_Stable": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CCND1",
       "value": "stable",
       "direct_transition": "Stable_Treatment_NRAS"
     },
@@ -2511,109 +2394,13 @@
           "transition": "Set_Trend_MET_Unknown"
         },
         {
-          "transition": "Reclassify_Treatment_CDKN2A"
+          "transition": "Reclassify_Treatment_NRAS"
         }
       ]
     },
     "Set_Trend_MET_Unknown": {
       "type": "SetAttribute",
       "attribute": "clone_trend_MET",
-      "value": "unknown",
-      "direct_transition": "Reclassify_Treatment_CDKN2A"
-    },
-    "Reclassify_Treatment_CDKN2A": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_CDKN2A",
-                "operator": "==",
-                "value": "stable"
-              },
-              {
-                "condition_type": "Not",
-                "condition": {
-                  "condition_type": "And",
-                  "conditions": [
-                    {
-                      "condition_type": "Attribute",
-                      "attribute": "breast_cancer_ER",
-                      "operator": "==",
-                      "value": "ER-positive"
-                    },
-                    {
-                      "condition_type": "Attribute",
-                      "attribute": "breast_cancer_PR",
-                      "operator": "==",
-                      "value": "PR-positive"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          "transition": "Set_Trend_CDKN2A_Unknown"
-        },
-        {
-          "transition": "Reclassify_Treatment_CCND1"
-        }
-      ]
-    },
-    "Set_Trend_CDKN2A_Unknown": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CDKN2A",
-      "value": "unknown",
-      "direct_transition": "Reclassify_Treatment_CCND1"
-    },
-    "Reclassify_Treatment_CCND1": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_CCND1",
-                "operator": "==",
-                "value": "stable"
-              },
-              {
-                "condition_type": "Not",
-                "condition": {
-                  "condition_type": "And",
-                  "conditions": [
-                    {
-                      "condition_type": "Attribute",
-                      "attribute": "breast_cancer_ER",
-                      "operator": "==",
-                      "value": "ER-positive"
-                    },
-                    {
-                      "condition_type": "Attribute",
-                      "attribute": "breast_cancer_PR",
-                      "operator": "==",
-                      "value": "PR-positive"
-                    }
-                  ]
-                }
-              }
-            ]
-          },
-          "transition": "Set_Trend_CCND1_Unknown"
-        },
-        {
-          "transition": "Reclassify_Treatment_NRAS"
-        }
-      ]
-    },
-    "Set_Trend_CCND1_Unknown": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CCND1",
       "value": "unknown",
       "direct_transition": "Reclassify_Treatment_NRAS"
     },
@@ -4746,79 +4533,13 @@
           "transition": "Set_Trend_CBFB_Stable"
         },
         {
-          "transition": "Stable_CDKN2A"
+          "transition": "Stable_CDH1"
         }
       ]
     },
     "Set_Trend_CBFB_Stable": {
       "type": "SetAttribute",
       "attribute": "clone_trend_CBFB",
-      "value": "unknown",
-      "direct_transition": "Stable_CDKN2A"
-    },
-    "Stable_CDKN2A": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "has_gene_CDKN2A",
-                "operator": "==",
-                "value": true
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_CDKN2A",
-                "operator": "is nil"
-              }
-            ]
-          },
-          "transition": "Set_Trend_CDKN2A_General_Unknown"
-        },
-        {
-          "transition": "Stable_CCND1"
-        }
-      ]
-    },
-    "Set_Trend_CDKN2A_General_Unknown": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CDKN2A",
-      "value": "unknown",
-      "direct_transition": "Stable_CCND1"
-    },
-    "Stable_CCND1": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "And",
-            "conditions": [
-              {
-                "condition_type": "Attribute",
-                "attribute": "has_gene_CCND1",
-                "operator": "==",
-                "value": true
-              },
-              {
-                "condition_type": "Attribute",
-                "attribute": "clone_trend_CCND1",
-                "operator": "is nil"
-              }
-            ]
-          },
-          "transition": "Set_Trend_CCND1_General_Unknown"
-        },
-        {
-          "transition": "Stable_CDH1"
-        }
-      ]
-    },
-    "Set_Trend_CCND1_General_Unknown": {
-      "type": "SetAttribute",
-      "attribute": "clone_trend_CCND1",
       "value": "unknown",
       "direct_transition": "Stable_CDH1"
     },
@@ -4854,7 +4575,7 @@
             "attribute": "clone_trend_ERBB2",
             "operator": "is not nil"
           },
-          "transition": "Stable_FOXQ1"
+          "transition": "Stable_SMAD4"
         },
         {
           "condition": {
@@ -4892,7 +4613,7 @@
           "transition": "Set_Trend_ERBB2_Unknown"
         },
         {
-          "transition": "Stable_FOXQ1"
+          "transition": "Stable_SMAD4"
         }
       ]
     },
@@ -4900,34 +4621,34 @@
       "type": "SetAttribute",
       "attribute": "clone_trend_ERBB2",
       "value": "stable",
-      "direct_transition": "Stable_FOXQ1"
+      "direct_transition": "Stable_SMAD4"
     },
     "Set_Trend_ERBB2_Unknown": {
       "type": "SetAttribute",
       "attribute": "clone_trend_ERBB2",
       "value": "unknown",
-      "direct_transition": "Stable_FOXQ1"
+      "direct_transition": "Stable_SMAD4"
     },
-    "Stable_FOXQ1": {
+    "Stable_SMAD4": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_FOXQ1",
+            "attribute": "has_gene_SMAD4",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_FOXQ1_Stable"
+          "transition": "Set_Trend_SMAD4_Stable"
         },
         {
           "transition": "Stable_GATA3"
         }
       ]
     },
-    "Set_Trend_FOXQ1_Stable": {
+    "Set_Trend_SMAD4_Stable": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_FOXQ1",
+      "attribute": "clone_trend_SMAD4",
       "value": "unknown",
       "direct_transition": "Stable_GATA3"
     },
@@ -4977,7 +4698,7 @@
           "transition": "Set_Trend_KMT2C_Stable"
         },
         {
-          "transition": "Stable_LINC00290"
+          "transition": "Stable_PBRM1"
         }
       ]
     },
@@ -4985,28 +4706,51 @@
       "type": "SetAttribute",
       "attribute": "clone_trend_KMT2C",
       "value": "unknown",
-      "direct_transition": "Stable_LINC00290"
+      "direct_transition": "Stable_PBRM1"
     },
-    "Stable_LINC00290": {
+    "Stable_PBRM1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_LINC00290",
+            "attribute": "has_gene_PBRM1",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_LINC00290_Stable"
+          "transition": "Set_Trend_PBRM1_Stable"
+        },
+        {
+          "transition": "Stable_KDM5C"
+        }
+      ]
+    },
+    "Set_Trend_PBRM1_Stable": {
+      "type": "SetAttribute",
+      "attribute": "clone_trend_PBRM1",
+      "value": "unknown",
+      "direct_transition": "Stable_KDM5C"
+    },
+    "Stable_KDM5C": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "has_gene_KDM5C",
+            "operator": "==",
+            "value": true
+          },
+          "transition": "Set_Trend_KDM5C_Stable"
         },
         {
           "transition": "Stable_MAP2K4"
         }
       ]
     },
-    "Set_Trend_LINC00290_Stable": {
+    "Set_Trend_KDM5C_Stable": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_LINC00290",
+      "attribute": "clone_trend_KDM5C",
       "value": "unknown",
       "direct_transition": "Stable_MAP2K4"
     },
@@ -5076,72 +4820,72 @@
       "value": "unknown",
       "direct_transition": "Stable_RUNX1"
     },
-    "Stable_MCL1": {
+    "Stable_PIK3R1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_MCL1",
+            "attribute": "has_gene_PIK3R1",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_MCL1_Stable"
+          "transition": "Set_Trend_PIK3R1_Stable"
         },
         {
-          "transition": "Stable_MECOM"
+          "transition": "Stable_KMT2D"
         }
       ]
     },
-    "Set_Trend_MCL1_Stable": {
+    "Set_Trend_PIK3R1_Stable": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_MCL1",
+      "attribute": "clone_trend_PIK3R1",
       "value": "unknown",
-      "direct_transition": "Stable_MECOM"
+      "direct_transition": "Stable_KMT2D"
     },
-    "Stable_MECOM": {
+    "Stable_KMT2D": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_MECOM",
+            "attribute": "has_gene_KMT2D",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_MECOM_Stable"
+          "transition": "Set_Trend_KMT2D_Stable"
         },
         {
-          "transition": "Stable_MYC"
+          "transition": "Stable_SF3B1"
         }
       ]
     },
-    "Set_Trend_MECOM_Stable": {
+    "Set_Trend_KMT2D_Stable": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_MECOM",
+      "attribute": "clone_trend_KMT2D",
       "value": "unknown",
-      "direct_transition": "Stable_MYC"
+      "direct_transition": "Stable_SF3B1"
     },
-    "Stable_MYC": {
+    "Stable_SF3B1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_MYC",
+            "attribute": "has_gene_SF3B1",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_MYC_Stable"
+          "transition": "Set_Trend_SF3B1_Stable"
         },
         {
           "transition": "Stable_NCOR1"
         }
       ]
     },
-    "Set_Trend_MYC_Stable": {
+    "Set_Trend_SF3B1_Stable": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_MYC",
+      "attribute": "clone_trend_SF3B1",
       "value": "unknown",
       "direct_transition": "Stable_NCOR1"
     },
@@ -5214,7 +4958,7 @@
           "transition": "Set_Trend_NOTCH2_Stable"
         },
         {
-          "transition": "Stable_PARK2"
+          "transition": "Stable_ARHGAP35"
         }
       ]
     },
@@ -5222,51 +4966,51 @@
       "type": "SetAttribute",
       "attribute": "clone_trend_NOTCH2",
       "value": "unknown",
-      "direct_transition": "Stable_PARK2"
+      "direct_transition": "Stable_ARHGAP35"
     },
-    "Stable_PARK2": {
+    "Stable_ARHGAP35": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_PARK2",
+            "attribute": "has_gene_ARHGAP35",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_PARK2_Stable"
+          "transition": "Set_Trend_ARHGAP35_Stable"
         },
         {
-          "transition": "Stable_PRKCI"
+          "transition": "Stable_CBLB"
         }
       ]
     },
-    "Set_Trend_PARK2_Stable": {
+    "Set_Trend_ARHGAP35_Stable": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_PARK2",
+      "attribute": "clone_trend_ARHGAP35",
       "value": "unknown",
-      "direct_transition": "Stable_PRKCI"
+      "direct_transition": "Stable_CBLB"
     },
-    "Stable_PRKCI": {
+    "Stable_CBLB": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_PRKCI",
+            "attribute": "has_gene_CBLB",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_PRKCI_Stable"
+          "transition": "Set_Trend_CBLB_Stable"
         },
         {
           "transition": "Stable_PTEN"
         }
       ]
     },
-    "Set_Trend_PRKCI_Stable": {
+    "Set_Trend_CBLB_Stable": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_PRKCI",
+      "attribute": "clone_trend_CBLB",
       "value": "unknown",
       "direct_transition": "Stable_PTEN"
     },
@@ -5326,7 +5070,7 @@
           "transition": "Set_Trend_TP53_Stable"
         },
         {
-          "transition": "Stable_YWHAZ"
+          "transition": "Stable_FOXA1"
         }
       ]
     },
@@ -5334,51 +5078,51 @@
       "type": "SetAttribute",
       "attribute": "clone_trend_TP53",
       "value": "unknown",
-      "direct_transition": "Stable_YWHAZ"
+      "direct_transition": "Stable_FOXA1"
     },
-    "Stable_YWHAZ": {
+    "Stable_FOXA1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_YWHAZ",
+            "attribute": "has_gene_FOXA1",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_YWHAZ_Stable"
+          "transition": "Set_Trend_FOXA1_Stable"
         },
         {
-          "transition": "Stable_ZNF703"
+          "transition": "Stable_TBX3"
         }
       ]
     },
-    "Set_Trend_YWHAZ_Stable": {
+    "Set_Trend_FOXA1_Stable": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_YWHAZ",
+      "attribute": "clone_trend_FOXA1",
       "value": "unknown",
-      "direct_transition": "Stable_ZNF703"
+      "direct_transition": "Stable_TBX3"
     },
-    "Stable_ZNF703": {
+    "Stable_TBX3": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "has_gene_ZNF703",
+            "attribute": "has_gene_TBX3",
             "operator": "==",
             "value": true
           },
-          "transition": "Set_Trend_ZNF703_Stable"
+          "transition": "Set_Trend_TBX3_Stable"
         },
         {
           "transition": "Export_Trends"
         }
       ]
     },
-    "Set_Trend_ZNF703_Stable": {
+    "Set_Trend_TBX3_Stable": {
       "type": "SetAttribute",
-      "attribute": "clone_trend_ZNF703",
+      "attribute": "clone_trend_TBX3",
       "value": "unknown",
       "direct_transition": "Export_Trends"
     },
@@ -5878,7 +5622,7 @@
           "transition": "Record_Trend_MET"
         },
         {
-          "transition": "Export_CDKN2A"
+          "transition": "Export_NRAS"
         }
       ]
     },
@@ -5894,66 +5638,6 @@
         }
       ],
       "attribute": "clone_trend_MET",
-      "direct_transition": "Export_CDKN2A"
-    },
-    "Export_CDKN2A": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "clone_trend_CDKN2A",
-            "operator": "is not nil"
-          },
-          "transition": "Record_Trend_CDKN2A"
-        },
-        {
-          "transition": "Export_CCND1"
-        }
-      ]
-    },
-    "Record_Trend_CDKN2A": {
-      "type": "Observation",
-      "category": "laboratory",
-      "unit": "",
-      "codes": [
-        {
-          "system": "LOINC",
-          "code": "69548-6",
-          "display": "Post-treatment clone trend CDKN2A"
-        }
-      ],
-      "attribute": "clone_trend_CDKN2A",
-      "direct_transition": "Export_CCND1"
-    },
-    "Export_CCND1": {
-      "type": "Simple",
-      "conditional_transition": [
-        {
-          "condition": {
-            "condition_type": "Attribute",
-            "attribute": "clone_trend_CCND1",
-            "operator": "is not nil"
-          },
-          "transition": "Record_Trend_CCND1"
-        },
-        {
-          "transition": "Export_NRAS"
-        }
-      ]
-    },
-    "Record_Trend_CCND1": {
-      "type": "Observation",
-      "category": "laboratory",
-      "unit": "",
-      "codes": [
-        {
-          "system": "LOINC",
-          "code": "69548-6",
-          "display": "Post-treatment clone trend CCND1"
-        }
-      ],
-      "attribute": "clone_trend_CCND1",
       "direct_transition": "Export_NRAS"
     },
     "Export_NRAS": {
@@ -6298,7 +5982,7 @@
           "transition": "Record_Trend_ERBB2"
         },
         {
-          "transition": "Export_FOXQ1"
+          "transition": "Export_SMAD4"
         }
       ]
     },
@@ -6314,25 +5998,25 @@
         }
       ],
       "attribute": "clone_trend_ERBB2",
-      "direct_transition": "Export_FOXQ1"
+      "direct_transition": "Export_SMAD4"
     },
-    "Export_FOXQ1": {
+    "Export_SMAD4": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "clone_trend_FOXQ1",
+            "attribute": "clone_trend_SMAD4",
             "operator": "is not nil"
           },
-          "transition": "Record_Trend_FOXQ1"
+          "transition": "Record_Trend_SMAD4"
         },
         {
           "transition": "Export_GATA3"
         }
       ]
     },
-    "Record_Trend_FOXQ1": {
+    "Record_Trend_SMAD4": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -6340,10 +6024,10 @@
         {
           "system": "LOINC",
           "code": "69548-6",
-          "display": "Post-treatment clone trend FOXQ1"
+          "display": "Post-treatment clone trend SMAD4"
         }
       ],
-      "attribute": "clone_trend_FOXQ1",
+      "attribute": "clone_trend_SMAD4",
       "direct_transition": "Export_GATA3"
     },
     "Export_GATA3": {
@@ -6388,7 +6072,7 @@
           "transition": "Record_Trend_KMT2C"
         },
         {
-          "transition": "Export_LINC00290"
+          "transition": "Export_PBRM1"
         }
       ]
     },
@@ -6404,25 +6088,25 @@
         }
       ],
       "attribute": "clone_trend_KMT2C",
-      "direct_transition": "Export_LINC00290"
+      "direct_transition": "Export_PBRM1"
     },
-    "Export_LINC00290": {
+    "Export_PBRM1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "clone_trend_LINC00290",
+            "attribute": "clone_trend_PBRM1",
             "operator": "is not nil"
           },
-          "transition": "Record_Trend_LINC00290"
+          "transition": "Record_Trend_PBRM1"
         },
         {
-          "transition": "Export_MAP2K4"
+          "transition": "Export_KDM5C"
         }
       ]
     },
-    "Record_Trend_LINC00290": {
+    "Record_Trend_PBRM1": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -6430,10 +6114,40 @@
         {
           "system": "LOINC",
           "code": "69548-6",
-          "display": "Post-treatment clone trend LINC00290"
+          "display": "Post-treatment clone trend PBRM1"
         }
       ],
-      "attribute": "clone_trend_LINC00290",
+      "attribute": "clone_trend_PBRM1",
+      "direct_transition": "Export_KDM5C"
+    },
+    "Export_KDM5C": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "clone_trend_KDM5C",
+            "operator": "is not nil"
+          },
+          "transition": "Record_Trend_KDM5C"
+        },
+        {
+          "transition": "Export_MAP2K4"
+        }
+      ]
+    },
+    "Record_Trend_KDM5C": {
+      "type": "Observation",
+      "category": "laboratory",
+      "unit": "",
+      "codes": [
+        {
+          "system": "LOINC",
+          "code": "69548-6",
+          "display": "Post-treatment clone trend KDM5C"
+        }
+      ],
+      "attribute": "clone_trend_KDM5C",
       "direct_transition": "Export_MAP2K4"
     },
     "Export_MAP2K4": {
@@ -6496,23 +6210,23 @@
       "attribute": "clone_trend_MAP3K1",
       "direct_transition": "Export_RUNX1"
     },
-    "Export_MCL1": {
+    "Export_PIK3R1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "clone_trend_MCL1",
+            "attribute": "clone_trend_PIK3R1",
             "operator": "is not nil"
           },
-          "transition": "Record_Trend_MCL1"
+          "transition": "Record_Trend_PIK3R1"
         },
         {
-          "transition": "Export_MECOM"
+          "transition": "Export_KMT2D"
         }
       ]
     },
-    "Record_Trend_MCL1": {
+    "Record_Trend_PIK3R1": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -6520,29 +6234,29 @@
         {
           "system": "LOINC",
           "code": "69548-6",
-          "display": "Post-treatment clone trend MCL1"
+          "display": "Post-treatment clone trend PIK3R1"
         }
       ],
-      "attribute": "clone_trend_MCL1",
-      "direct_transition": "Export_MECOM"
+      "attribute": "clone_trend_PIK3R1",
+      "direct_transition": "Export_KMT2D"
     },
-    "Export_MECOM": {
+    "Export_KMT2D": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "clone_trend_MECOM",
+            "attribute": "clone_trend_KMT2D",
             "operator": "is not nil"
           },
-          "transition": "Record_Trend_MECOM"
+          "transition": "Record_Trend_KMT2D"
         },
         {
-          "transition": "Export_MYC"
+          "transition": "Export_SF3B1"
         }
       ]
     },
-    "Record_Trend_MECOM": {
+    "Record_Trend_KMT2D": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -6550,29 +6264,29 @@
         {
           "system": "LOINC",
           "code": "69548-6",
-          "display": "Post-treatment clone trend MECOM"
+          "display": "Post-treatment clone trend KMT2D"
         }
       ],
-      "attribute": "clone_trend_MECOM",
-      "direct_transition": "Export_MYC"
+      "attribute": "clone_trend_KMT2D",
+      "direct_transition": "Export_SF3B1"
     },
-    "Export_MYC": {
+    "Export_SF3B1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "clone_trend_MYC",
+            "attribute": "clone_trend_SF3B1",
             "operator": "is not nil"
           },
-          "transition": "Record_Trend_MYC"
+          "transition": "Record_Trend_SF3B1"
         },
         {
           "transition": "Export_NCOR1"
         }
       ]
     },
-    "Record_Trend_MYC": {
+    "Record_Trend_SF3B1": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -6580,10 +6294,10 @@
         {
           "system": "LOINC",
           "code": "69548-6",
-          "display": "Post-treatment clone trend MYC"
+          "display": "Post-treatment clone trend SF3B1"
         }
       ],
-      "attribute": "clone_trend_MYC",
+      "attribute": "clone_trend_SF3B1",
       "direct_transition": "Export_NCOR1"
     },
     "Export_NCOR1": {
@@ -6658,7 +6372,7 @@
           "transition": "Record_Trend_NOTCH2"
         },
         {
-          "transition": "Export_PARK2"
+          "transition": "Export_ARHGAP35"
         }
       ]
     },
@@ -6674,25 +6388,25 @@
         }
       ],
       "attribute": "clone_trend_NOTCH2",
-      "direct_transition": "Export_PARK2"
+      "direct_transition": "Export_ARHGAP35"
     },
-    "Export_PARK2": {
+    "Export_ARHGAP35": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "clone_trend_PARK2",
+            "attribute": "clone_trend_ARHGAP35",
             "operator": "is not nil"
           },
-          "transition": "Record_Trend_PARK2"
+          "transition": "Record_Trend_ARHGAP35"
         },
         {
-          "transition": "Export_PRKCI"
+          "transition": "Export_CBLB"
         }
       ]
     },
-    "Record_Trend_PARK2": {
+    "Record_Trend_ARHGAP35": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -6700,29 +6414,29 @@
         {
           "system": "LOINC",
           "code": "69548-6",
-          "display": "Post-treatment clone trend PARK2"
+          "display": "Post-treatment clone trend ARHGAP35"
         }
       ],
-      "attribute": "clone_trend_PARK2",
-      "direct_transition": "Export_PRKCI"
+      "attribute": "clone_trend_ARHGAP35",
+      "direct_transition": "Export_CBLB"
     },
-    "Export_PRKCI": {
+    "Export_CBLB": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "clone_trend_PRKCI",
+            "attribute": "clone_trend_CBLB",
             "operator": "is not nil"
           },
-          "transition": "Record_Trend_PRKCI"
+          "transition": "Record_Trend_CBLB"
         },
         {
           "transition": "Export_PTEN"
         }
       ]
     },
-    "Record_Trend_PRKCI": {
+    "Record_Trend_CBLB": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -6730,10 +6444,10 @@
         {
           "system": "LOINC",
           "code": "69548-6",
-          "display": "Post-treatment clone trend PRKCI"
+          "display": "Post-treatment clone trend CBLB"
         }
       ],
-      "attribute": "clone_trend_PRKCI",
+      "attribute": "clone_trend_CBLB",
       "direct_transition": "Export_PTEN"
     },
     "Export_PTEN": {
@@ -6796,23 +6510,23 @@
       "attribute": "clone_trend_TP53",
       "direct_transition": "Export_CHEK2"
     },
-    "Export_YWHAZ": {
+    "Export_FOXA1": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "clone_trend_YWHAZ",
+            "attribute": "clone_trend_FOXA1",
             "operator": "is not nil"
           },
-          "transition": "Record_Trend_YWHAZ"
+          "transition": "Record_Trend_FOXA1"
         },
         {
-          "transition": "Export_ZNF703"
+          "transition": "Export_TBX3"
         }
       ]
     },
-    "Record_Trend_YWHAZ": {
+    "Record_Trend_FOXA1": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -6820,29 +6534,29 @@
         {
           "system": "LOINC",
           "code": "69548-6",
-          "display": "Post-treatment clone trend YWHAZ"
+          "display": "Post-treatment clone trend FOXA1"
         }
       ],
-      "attribute": "clone_trend_YWHAZ",
-      "direct_transition": "Export_ZNF703"
+      "attribute": "clone_trend_FOXA1",
+      "direct_transition": "Export_TBX3"
     },
-    "Export_ZNF703": {
+    "Export_TBX3": {
       "type": "Simple",
       "conditional_transition": [
         {
           "condition": {
             "condition_type": "Attribute",
-            "attribute": "clone_trend_ZNF703",
+            "attribute": "clone_trend_TBX3",
             "operator": "is not nil"
           },
-          "transition": "Record_Trend_ZNF703"
+          "transition": "Record_Trend_TBX3"
         },
         {
           "transition": "Terminal"
         }
       ]
     },
-    "Record_Trend_ZNF703": {
+    "Record_Trend_TBX3": {
       "type": "Observation",
       "category": "laboratory",
       "unit": "",
@@ -6850,10 +6564,10 @@
         {
           "system": "LOINC",
           "code": "69548-6",
-          "display": "Post-treatment clone trend ZNF703"
+          "display": "Post-treatment clone trend TBX3"
         }
       ],
-      "attribute": "clone_trend_ZNF703",
+      "attribute": "clone_trend_TBX3",
       "direct_transition": "Terminal"
     },
     "Terminal": {
@@ -7297,7 +7011,7 @@
           "transition": "Record_Trend_CHEK2"
         },
         {
-          "transition": "Export_YWHAZ"
+          "transition": "Export_FOXA1"
         }
       ]
     },
@@ -7313,7 +7027,7 @@
         }
       ],
       "attribute": "clone_trend_CHEK2",
-      "direct_transition": "Export_YWHAZ"
+      "direct_transition": "Export_FOXA1"
     },
     "Endocrine_ESR1_V2": {
       "type": "Simple",
@@ -7731,7 +7445,7 @@
           "transition": "Set_Trend_CTCF_Stable"
         },
         {
-          "transition": "Stable_MCL1"
+          "transition": "Stable_PIK3R1"
         }
       ]
     },
@@ -7739,7 +7453,7 @@
       "type": "SetAttribute",
       "attribute": "clone_trend_CTCF",
       "value": "unknown",
-      "direct_transition": "Stable_MCL1"
+      "direct_transition": "Stable_PIK3R1"
     },
     "Stable_AKT1": {
       "type": "Simple",
@@ -7846,7 +7560,7 @@
           "transition": "Record_Trend_CTCF"
         },
         {
-          "transition": "Export_MCL1"
+          "transition": "Export_PIK3R1"
         }
       ]
     },
@@ -7862,7 +7576,7 @@
         }
       ],
       "attribute": "clone_trend_CTCF",
-      "direct_transition": "Export_MCL1"
+      "direct_transition": "Export_PIK3R1"
     },
     "Export_AKT1": {
       "type": "Simple",

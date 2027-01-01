@@ -95,24 +95,26 @@ RESISTANCE_POOLS = {
 }
 NONINFORMATIVE_STATES = {"unknown", "missing"}
 FOUNDER_TIER_GENES = ["TP53", "PIK3CA", "GATA3", "CDH1", "PTEN"]
-CONTEXT_FOUNDER_GENES = ["MAP3K1", "CCND1", "RB1", "KMT2C", "CBFB", "CDKN2A", "NF1", "BRCA2"]
+CONTEXT_FOUNDER_GENES = ["MAP3K1", "RB1", "KMT2C", "CBFB", "NF1", "BRCA2"]
 FALLBACK_PRIORITY_GENES = [
     "BRCA2",
     "MAP2K4",
     "NCOR1",
     "NOTCH2",
-    "PARK2",
-    "PRKCI",
-    "MECOM",
-    "FOXQ1",
-    "YWHAZ",
-    "MYC",
-    "ZNF703",
-    "MCL1",
-    "LINC00290",
+    # By number of ICGC breast tumours with a small driver mutation, then by name.
+    "AKT1",
+    "SF3B1",
+    "TBX3",
+    "ARHGAP35",
+    "CBLB",
+    "FOXA1",
+    "KDM5C",
+    "PIK3R1",
+    "KMT2D",
+    "PBRM1",
+    "SMAD4",
     "PGR",
 ]
-AMPLIFICATION_LIKE_GENES = {"YWHAZ", "MYC", "ZNF703", "MCL1", "CCND1"}
 RECEPTOR_MARKER_GENES = {"PGR"}
 TREATMENT_RELATED_GENES = set(
     gene
@@ -405,8 +407,6 @@ def founder_rank(gene: str, flags: dict[str, bool], candidate_genes: set[str],
         subtype_score += 25
     if category >= 2 and gene in RECEPTOR_MARKER_GENES:
         subtype_score += 25
-    if category >= 2 and gene in AMPLIFICATION_LIKE_GENES:
-        subtype_score += 15
 
     fallback_index = (
         FALLBACK_PRIORITY_GENES.index(gene) if gene in FALLBACK_PRIORITY_GENES else len(FALLBACK_PRIORITY_GENES)

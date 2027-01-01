@@ -302,7 +302,8 @@ observations but remain in the clone MAF files, like a tumour mutation that a
 clinical test would miss.
 
 **How a variant is chosen.** If CIViC variants match the patient's treatment and response,
-one of them is used, otherwise a variant from the generic driver library. In both cases the
+one of them is used, otherwise a variant from the generic driver library (see
+[How the driver library was made](#how-the-driver-library-was-made-optional)). In both cases the
 choice is weighted by how many of the 123 ICGC breast tumours carry the variant, counted in
 `icgc_breast_cancer_variants_hg38.maf.gz`. A variant found in none of them is treated as if
 it was found in one, so rare variants remain possible.
@@ -505,6 +506,13 @@ python3 scripts/post_processing/convert_variants_to_hg38.py \
 ```
 
 Every driver must convert; otherwise the script stops without writing a file.
+
+### How the driver library was made (optional)
+
+You do not need this to run the workflow. `breast_cancer_driver_variants_hg38.csv` was made with
+`scripts/post_processing/build_breast_cancer_driver_library.py`. The selection of genes and variants
+is described in the paper. The notes at the top of the script explain how to run it again and what
+to update afterwards.
 
 ## 📄 License
 

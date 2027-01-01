@@ -231,7 +231,8 @@ public class CSVExporter {
       String selectionFile = "breast_cancer_gene_selection.csv";
       boolean newSelections = !append || !outputDirectory.resolve(selectionFile).toFile().exists();
       breastGeneSelections = observations == NO_OP ? NO_OP
-          : getWriter(outputDirectory, selectionFile, append, Collections.emptyList(), excludedFiles);
+          : getWriter(outputDirectory, selectionFile, append, Collections.emptyList(),
+              excludedFiles);
       if (newSelections) {
         breastGeneSelections.write("patient_id,gene,gene_selection_source,treatment_group,"
             + "association,draw_number,baseline_date" + NEWLINE);

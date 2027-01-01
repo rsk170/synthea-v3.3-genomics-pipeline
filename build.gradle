@@ -150,6 +150,8 @@ test {
     // showStandardStreams = true
   }
   maxHeapSize = "6144m"
+  // Graphviz's GraalJS fallback needs extra stack to render the full attribute graph.
+  jvmArgs '-Xss4m'
   jacoco {
     includes = ["org.mitre.*"]
   }
